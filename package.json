@@ -1,0 +1,10 @@
+{
+  "name": "paixnidi-nestora",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pixel-art side-view car parkour game",
+  "scripts": {
+    "test": "node --test"
+  }
+}
