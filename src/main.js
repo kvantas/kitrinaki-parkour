@@ -6,6 +6,7 @@ import { render } from './render/renderer.js';
 import { Fx } from './render/fx.js';
 import { groundAt } from './game/terrain.js';
 import { CARS } from './cars/specs.js';
+import { GameAudio } from './audio/audio.js';
 import { LEVELS, LEVEL_LIST, nextLevelId } from './levels/index.js';
 
 const canvas = document.getElementById('game');
@@ -16,6 +17,15 @@ const speedEl = $('speed'), timeEl = $('time'), coinsEl = $('coins'), popupsEl =
 const lostEl = $('lost'), finishedEl = $('finished'), checkpointBtn = $('checkpoint'), nextBtn = $('next');
 const input = new Input();
 const fx = new Fx();
+const audio = new GameAudio();
+const soundEl = $('sound');
+const worldOf = id => Number(id.split('-')[0]);
+const showSound = () => { soundEl.textContent = audio.settings.muted ? '🔇 Ήχος: όχι' : '🔈 Ήχος: ναι'; };
+audio.onChange = showSound;
+showSound();
+soundEl.addEventListener('mousedown', e => e.preventDefault()); // keep keyboard focus off the button
+soundEl.addEventListener('click', () => audio.toggleMute());
+document.addEventListener('click', e => e.target.closest('button') && audio.click());
 
 // Until the menus of step 6 exist: ?level=1-2 in the URL, keys 1/2/3.
 let levelId = new URLSearchParams(location.search).get('level');
@@ -24,6 +34,7 @@ if (!LEVELS[levelId]) levelId = LEVEL_LIST[0].id;
 let run, resultsShown = false, timeScale = 1;
 function start(opts) {
   run = new Run(LEVELS[levelId], CARS.kitrinaki, opts);
+  audio.playMusic(worldOf(levelId));
   resultsShown = false;
   fx.reset();
   timeScale = 1;
@@ -94,6 +105,7 @@ function frame(now) {
 
   for (const code of input.pressed()) {
     if (code === 'F3') fx.debug = !fx.debug;
+    else if (code === 'KeyM') audio.toggleMute();
     else if (code === 'KeyR') restart();
     else if (run.state === 'lost' && (code === 'Enter' || code === 'Space')) restart();
     else if (run.state === 'lost' && code === 'KeyC') fromFlag();
@@ -106,9 +118,11 @@ function frame(now) {
   while (acc >= STEP && steps < MAX_STEPS) { run.fixedUpdate(STEP); acc -= STEP; steps++; }
   if (steps === MAX_STEPS) acc = 0; // too slow: drop time rather than spiral
 
+  audio.handle(run.events);
   fx.handle(run.events, run);
   run.events.length = 0;
   fx.update(realDt * timeScale, run);
+  audio.update(run, timeScale, fx.scraping);
   render(ctx, run, acc / STEP, fx);
   speedEl.textContent = `${Math.round(Math.abs(run.car.forwardSpeed) * 3.6)} km/h`;
   timeEl.textContent = fmt(run.time);
@@ -129,4 +143,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Handy for debugging from the console.
-window.game = { get run() { return run; }, restart, loadLevel };
+window.game = { get run() { return run; }, restart, loadLevel, audio };

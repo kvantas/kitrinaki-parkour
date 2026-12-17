@@ -121,6 +121,7 @@ export class Fx {
     this.shake.update(dt);
     this.flash = Math.max(0, this.flash - dt * 3);
     this.pal = paletteFor(run.trackDef);
+    this.scraping = false;
     if (run.state === 'playing') this.emit(dt, run);
 
     for (const p of this.parts) {
@@ -160,6 +161,7 @@ export class Fx {
     const c = car.chassis;
     const contact = c.contacts[0]?.points[0];
     if (contact && Math.hypot(c.vx, c.vy) > 3) {
+      this.scraping = true;
       this.sparks += 70 * dt;
       for (; this.sparks >= 1; this.sparks--) {
         this.add({ x: contact.x, y: contact.y, vx: Math.sign(c.vx || 1) * rnd(-1, 4) , vy: rnd(1, 4), g: 14, life: rnd(0.15, 0.4),
