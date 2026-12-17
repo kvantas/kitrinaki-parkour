@@ -1,16 +1,29 @@
 // A simple automatic driver, used by tests to prove a track can be finished.
-// On the ground: full gas unless the car is doing a big wheelie.
+// On the ground: full gas unless the car is doing a big wheelie (measured
+// against the surface the wheels actually touch, so loops work too).
 // In the air: gas/brake (with a little damping) to match the slope it will land on.
 
 import { groundAt } from './terrain.js';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
+// Surface angle under the wheels from their contact normals (segment → wheel).
+function surfaceAngle(car) {
+  let nx = 0, ny = 0;
+  for (const w of car.wheels) {
+    for (const k of w.body.contacts) {
+      const s = k.shapeA.type === 'segment' ? 1 : -1;
+      nx += s * k.nx; ny += s * k.ny;
+    }
+  }
+  return nx || ny ? Math.atan2(ny, nx) - Math.PI / 2 : null;
+}
+
 export function botInput(run) {
   const car = run.car, c = car.chassis;
   if (!car.airborne) {
-    const g = groundAt(run.terrain, c.x);
-    return { gas: wrap(c.angle - g.angle) < 0.5, brake: false };
+    const angle = surfaceAngle(car) ?? groundAt(run.terrain, c.x).angle;
+    return { gas: wrap(c.angle - angle) < 0.5, brake: false };
   }
   const g = groundAt(run.terrain, c.x + c.vx * 0.4);
   const target = Number.isFinite(g.y) ? g.angle : 0;

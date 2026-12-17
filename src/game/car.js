@@ -3,6 +3,7 @@
 // pushes the chassis the opposite way (gas lifts the nose, brake dips it).
 
 import { Circle, Polygon } from '../physics/shapes.js';
+import { GROUND, LOOP_A, CAR } from './layers.js';
 
 const AIR_DENSITY = 1.2;      // kg/m³
 const UPSIDE_DOWN_COS = -0.5; // more than 120° from upright
@@ -19,22 +20,23 @@ export class Car {
     this.onExplode = null;
     this.upsideDownTime = 0;
     const group = -(nextGroup++); // car parts never collide with each other
+    const filter = { group, category: CAR, mask: GROUND | LOOP_A };
 
     const chassis = world.createBody({ x, y, angle, userData: { car: this, part: 'chassis' } });
     let area = 0, inertia = 0;
     for (const verts of spec.body) {
-      const p = world.addShape(chassis, new Polygon(verts, { friction: 0.5, group }));
+      const p = world.addShape(chassis, new Polygon(verts, { friction: 0.5, ...filter }));
       const md = p.massData();
       area += md.mass; inertia += md.inertia; // density 1 → mass = area
     }
     chassis.setMass(spec.mass, inertia * spec.mass / area);
-    this.roof = world.addShape(chassis, new Polygon(spec.roof, { isSensor: true, group }));
+    this.roof = world.addShape(chassis, new Polygon(spec.roof, { isSensor: true, ...filter }));
     this.chassis = chassis;
 
     this.wheels = spec.wheels.map(w => {
       const p = chassis.toWorld(w.x, w.y);
       const body = world.createBody({ x: p.x, y: p.y, angle, userData: { car: this, part: 'wheel' } });
-      world.addShape(body, new Circle(w.radius, { friction: spec.grip, restitution: 0.1, group }));
+      world.addShape(body, new Circle(w.radius, { friction: spec.grip, restitution: 0.1, ...filter }));
       body.setMass(w.mass, 0.5 * w.mass * w.radius * w.radius);
       const joint = world.addWheelJoint({
         bodyA: chassis, bodyB: body,
@@ -43,6 +45,11 @@ export class Car {
       });
       return { body, joint, radius: w.radius, drive: w.drive };
     });
+  }
+
+  // Which terrain layers the car collides with (all shapes, incl. the roof sensor).
+  setMask(mask) {
+    for (const b of this.bodies) for (const s of b.shapes) s.mask = mask;
   }
 
   get bodies() { return [this.chassis, ...this.wheels.map(w => w.body)]; }
