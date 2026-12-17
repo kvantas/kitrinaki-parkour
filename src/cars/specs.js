@@ -1,23 +1,32 @@
 // Car definitions in SI units (m, kg, N·m, rad/s). Local frame: +x = front,
 // +y = up, origin = centre of mass (kept low, like a real car's engine/floor).
+//
+// How the numbers were chosen (checked in tests/cars.test.js):
+//   suspension: quarter-car mass m = mass/2, k = m·(2π·f)², c = 2ζ·√(k·m), ζ ≈ 0.45–0.55
+//   torque:     launch acceleration a ≈ 2·torque / radius / (mass + wheel masses)
+//   top speed:  maxWheelSpeed · radius
+//   airControl: sized against each car's own rotational inertia (see tests)
+
+const box = (x0, y0, x1, y1) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+const quad = (...p) => p.map(([x, y]) => ({ x, y }));
+const wheels = (x, y, radius, mass) => [
+  { x: -x, y, radius, mass, drive: true },
+  { x, y, radius, mass, drive: true },
+];
 
 export const CARS = {
   kitrinaki: {
     id: 'kitrinaki',
     name: 'Κιτρινάκι',
+    desc: 'Το πρώτο σου αμαξάκι. Καλό σε όλα.',
     color: '#F6E27A',
+    price: 0,
     mass: 300,
     // Convex pieces of the body (used for collisions and inertia).
-    body: [
-      [{ x: -1.4, y: -0.3 }, { x: 1.4, y: -0.3 }, { x: 1.4, y: 0.25 }, { x: -1.4, y: 0.25 }],
-      [{ x: -0.9, y: 0.25 }, { x: 0.6, y: 0.25 }, { x: 0.35, y: 0.85 }, { x: -0.7, y: 0.85 }],
-    ],
+    body: [box(-1.4, -0.3, 1.4, 0.25), quad([-0.9, 0.25], [0.6, 0.25], [0.35, 0.85], [-0.7, 0.85])],
     // Touching the ground with this = upside down = explosion.
-    roof: [{ x: -0.65, y: 0.78 }, { x: 0.3, y: 0.78 }, { x: 0.3, y: 0.92 }, { x: -0.65, y: 0.92 }],
-    wheels: [
-      { x: -1.0, y: -0.3, radius: 0.4, mass: 20, drive: true },
-      { x: 1.0, y: -0.3, radius: 0.4, mass: 20, drive: true },
-    ],
+    roof: box(-0.65, 0.78, 0.3, 0.92),
+    wheels: wheels(1.0, -0.3, 0.4, 20),
     // Quarter-car ≈ 170 kg: k = m(2π·2 Hz)² ≈ 27 000 N/m, damping ratio ≈ 0.45.
     suspension: { stiffness: 27000, damping: 1900, lower: -0.2, upper: 0.12 },
     engine: {
@@ -33,4 +42,129 @@ export const CARS = {
     airControl: 380,        // N·m extra chassis torque while airborne (tuned in step 2)
     maxAirSpin: 3.0,        // rad/s limit for air control
   },
+
+  tzip: {
+    id: 'tzip',
+    name: 'Τζιπ',
+    desc: 'Βαρύ και σταθερό. Πιάνει παντού, πετάει λίγο.',
+    color: '#7C9A3C',
+    price: 600,
+    mass: 450,
+    body: [box(-1.5, -0.25, 1.5, 0.35), quad([-1.25, 0.35], [0.55, 0.35], [0.45, 1.0], [-1.25, 1.0])],
+    roof: box(-1.15, 0.93, 0.4, 1.07),
+    wheels: wheels(1.15, -0.3, 0.5, 35),
+    // m = 225 kg, f = 2 Hz, ζ ≈ 0.45, long travel
+    suspension: { stiffness: 35500, damping: 2550, lower: -0.3, upper: 0.15 },
+    engine: { torque: 500, maxWheelSpeed: 36, reverseSpeed: 12, brakeTorque: 2200, engineBrake: 25 },
+    grip: 1.3,
+    rollingResistance: 0.018,
+    dragArea: 1.0,
+    airControl: 570,
+    maxAirSpin: 2.4,
+  },
+
+  mini: {
+    id: 'mini',
+    name: 'Μίνι',
+    desc: 'Μικρό και ελαφρύ. Γυρίζει στον αέρα σαν σβούρα.',
+    color: '#5BB8F0',
+    price: 1200,
+    mass: 180,
+    body: [box(-1.1, -0.2, 1.1, 0.25), quad([-0.8, 0.25], [0.45, 0.25], [0.3, 0.75], [-0.7, 0.75])],
+    roof: box(-0.6, 0.68, 0.25, 0.82),
+    wheels: wheels(0.78, -0.22, 0.35, 12),
+    // m = 90 kg, f = 2.2 Hz, ζ ≈ 0.45; travel sized for bumps at speed with a short wheelbase
+    suspension: { stiffness: 17200, damping: 1120, lower: -0.22, upper: 0.12 },
+    engine: { torque: 195, maxWheelSpeed: 51, reverseSpeed: 18, brakeTorque: 800, engineBrake: 8 },
+    grip: 0.9,
+    rollingResistance: 0.015,
+    dragArea: 0.55,
+    airControl: 260,
+    maxAirSpin: 4.0,
+  },
+
+  agonistiko: {
+    id: 'agonistiko',
+    name: 'Αγωνιστικό',
+    desc: 'Το πιο γρήγορο. Χαμηλό, σκληρό και γλιστράει.',
+    color: '#E0453A',
+    price: 2500,
+    mass: 250,
+    body: [quad([-1.7, -0.2], [1.7, -0.2], [1.6, 0.12], [-1.7, 0.25]),
+      quad([-0.7, 0.19], [0.4, 0.16], [0.1, 0.55], [-0.55, 0.55])],
+    roof: box(-0.5, 0.48, 0.05, 0.62),
+    wheels: wheels(1.2, -0.22, 0.38, 18),
+    // m = 125 kg, f = 2.6 Hz, ζ ≈ 0.55, short travel
+    suspension: { stiffness: 33400, damping: 2250, lower: -0.12, upper: 0.08 },
+    engine: { torque: 300, maxWheelSpeed: 68, reverseSpeed: 15, brakeTorque: 1300, engineBrake: 12 },
+    grip: 0.8,
+    rollingResistance: 0.012,
+    dragArea: 0.45,
+    airControl: 335,
+    maxAirSpin: 2.6,
+  },
+
+  teras: {
+    id: 'teras',
+    name: 'Τέρας',
+    desc: 'Τεράστιες ρόδες. Περνάει πάνω από όλα.',
+    color: '#8A4FC4',
+    price: 4000,
+    mass: 700,
+    body: [box(-1.5, 0.0, 1.5, 0.55), quad([-0.9, 0.55], [0.5, 0.55], [0.35, 1.15], [-0.8, 1.15])],
+    roof: box(-0.75, 1.08, 0.3, 1.22),
+    wheels: wheels(1.3, -0.1, 0.75, 80),
+    // m = 350 kg, f = 1.5 Hz, ζ ≈ 0.5, very long travel
+    suspension: { stiffness: 31000, damping: 3300, lower: -0.45, upper: 0.2 },
+    engine: { torque: 1350, maxWheelSpeed: 26, reverseSpeed: 9, brakeTorque: 5000, engineBrake: 60 },
+    grip: 1.2,
+    rollingResistance: 0.02,
+    dragArea: 1.4,
+    airControl: 835,
+    maxAirSpin: 2.0,
+  },
+
+  selinakatos: {
+    id: 'selinakatos',
+    name: 'Σεληνάκατος',
+    desc: 'Φτιαγμένο για το φεγγάρι. Μαλακή ανάρτηση, άνετο στον αέρα.',
+    color: '#D8DCE6',
+    price: 5500,
+    mass: 200,
+    body: [box(-1.5, -0.15, 1.5, 0.1), quad([-0.7, 0.1], [0.3, 0.1], [0.2, 0.8], [-0.6, 0.8])],
+    roof: box(-0.55, 0.73, 0.15, 0.87),
+    wheels: wheels(1.25, -0.2, 0.45, 15),
+    // m = 100 kg, f = 1.6 Hz, ζ ≈ 0.45, long travel
+    suspension: { stiffness: 10100, damping: 900, lower: -0.35, upper: 0.15 },
+    engine: { torque: 210, maxWheelSpeed: 42, reverseSpeed: 14, brakeTorque: 900, engineBrake: 10 },
+    grip: 1.0,
+    rollingResistance: 0.014,
+    dragArea: 0.6,
+    airControl: 375,
+    maxAirSpin: 3.4,
+  },
+
+  baniera: {
+    id: 'baniera',
+    name: 'Μπανιέρα',
+    desc: 'Μια μπανιέρα με ρόδες. Γιατί όχι;',
+    color: '#F4F7FA',
+    price: 0,
+    secret: { stat: 'flips', count: 50, hint: 'Κάνε 50 τούμπες' },
+    mass: 260,
+    body: [quad([-1.0, -0.2], [1.0, -0.2], [1.15, 0.35], [-1.15, 0.35]),
+      quad([-0.3, 0.35], [0.2, 0.35], [0.15, 0.75], [-0.25, 0.75])],
+    roof: box(-0.2, 0.68, 0.1, 0.82),
+    wheels: wheels(0.75, -0.25, 0.34, 10),
+    // m = 130 kg, f = 2 Hz, ζ ≈ 0.45
+    suspension: { stiffness: 20500, damping: 1470, lower: -0.25, upper: 0.12 },
+    engine: { torque: 215, maxWheelSpeed: 53, reverseSpeed: 18, brakeTorque: 900, engineBrake: 10 },
+    grip: 0.9,
+    rollingResistance: 0.02,
+    dragArea: 0.9,
+    airControl: 420,
+    maxAirSpin: 4.5,
+  },
 };
+
+export const CAR_LIST = Object.values(CARS);

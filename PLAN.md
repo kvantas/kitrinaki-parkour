@@ -142,16 +142,16 @@ Model column = who does the work (the main session reviews every step).
 | Car | Mass | Top speed | Accel | Grip μ | Suspension | Air control | Price |
 |---|---|---|---|---|---|---|---|
 | Κιτρινάκι (light yellow #F6E27A) | 300 kg | ●●●○○ | ●●●○○ | 1.0 | ●●●○○ | ●●●○○ | free |
-| Τζιπ | 450 kg | ●●○○○ | ●●○○○ | 1.3 | ●●●●● | ●●○○○ | 2 000 |
-| Mini | 180 kg | ●●●○○ | ●●●●○ | 0.9 | ●●○○○ | ●●●●● | 3 500 |
-| Αγωνιστικό | 250 kg | ●●●●● | ●●●●○ | 0.8 | ●○○○○ | ●●○○○ | 6 000 |
-| Τέρας (monster truck) | 700 kg | ●●○○○ | ●●●○○ | 1.2 | ●●●●● | ●○○○○ | 9 000 |
-| Σεληνάκατος (moon buggy) | 200 kg | ●●●○○ | ●●○○○ | 1.0 | ●●●●○ | ●●●●○ | 12 000 |
-| Μπανιέρα (secret) | ? | fun | fun | — | — | — | challenge |
+| Τζιπ | 450 kg | ●●○○○ | ●●○○○ | 1.3 | ●●●●● | ●●○○○ | 600 |
+| Mini | 180 kg | ●●●○○ | ●●●●○ | 0.9 | ●●○○○ | ●●●●● | 1 200 |
+| Αγωνιστικό | 250 kg | ●●●●● | ●●●●○ | 0.8 | ●○○○○ | ●●○○○ | 2 500 |
+| Τέρας (monster truck) | 700 kg | ●●○○○ | ●●●○○ | 1.2 | ●●●●● | ●○○○○ | 4 000 |
+| Σεληνάκατος (moon buggy) | 200 kg | ●●●○○ | ●●○○○ | 1.0 | ●●●●○ | ●●●●○ | 5 500 |
+| Μπανιέρα (secret) | ? | fun | fun | — | — | — | free after 50 flips |
 
 ### Upgrades (per car, 5 levels each)
-Engine (torque + top speed), Tyres (μ), Suspension (k, c, travel), Air control, Coin magnet.
-Price grows ×1.6 per level; one level costs about the coins from 3–5 good runs at that stage.
+Engine (torque + top speed), Tyres (μ), Suspension (travel, damping), Air control, Coin magnet.
+Price = 40 × (1 + car price / 6000) × 1.6^(level−1). Final numbers live in `src/cars/`; `tests/cars.test.js` and `tests/economy.test.js` check them (each car finishes world 1 stock and maxed; the k-th car is affordable around the end of world k).
 
 ### Worlds
 | World | Gravity | Surface | New mechanic | Mood |

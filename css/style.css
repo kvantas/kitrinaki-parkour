@@ -221,3 +221,40 @@ body { display: flex; align-items: center; justify-content: center; }
 #stars .on { animation: pop 0.4s ease-out both; }
 @keyframes pop { 0% { transform: scale(0) rotate(-40deg); opacity: 0; } 70% { transform: scale(1.5) rotate(8deg); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
 #results { margin: 0.2em 0 0.4em; line-height: 1.5; }
+
+/* ---- Garage (must fit 38 × 21 em: a 384 × 216 stage at 10 px font) ---- */
+#stage[data-mode="garage"] :is(#hud, #help, #pause, #sound) { display: none; }
+#garage { padding: 0.4em 0.7em; white-space: normal; }
+#garage h2 { margin: 0; font-size: 1.1em; }
+#garage button { font-size: 0.8em; padding: 0.2em 0.6em; }
+.gtop { display: flex; justify-content: space-between; align-items: baseline; }
+.gcoins { color: #ffd21f; font-weight: bold; }
+.gcols { display: flex; gap: 1em; margin-top: 0.2em; text-align: left; }
+.gleft { width: 14em; }
+.gright { width: 18em; }
+.gview { position: relative; }
+#preview { display: block; width: 14em; height: 6.5em; image-rendering: pixelated; background: linear-gradient(#6a8ab0, #3a5a7a); box-shadow: 0 0 0 0.12em #000; }
+#garage button.step { position: absolute; top: 50%; margin-top: -1em; padding: 0.15em 0.3em; font-size: 0.65em; }
+#garage button.step[data-act="carPrev"] { left: 0.3em; }
+#garage button.step[data-act="carNext"] { right: 0.3em; }
+.stat { display: flex; align-items: center; justify-content: space-between; font-size: 0.75em; line-height: 1.35; }
+.sbar { display: flex; width: 8em; height: 0.6em; background: #5a4a6a; box-shadow: 0 0 0 0.1em #000; }
+.sbar .base { background: #b08a1a; }
+.sbar .up { background: #7dff8a; }
+.ups { margin-top: 0.2em; }
+.up-row { display: flex; align-items: center; justify-content: space-between; gap: 0.4em; margin: 0.3em 0; font-size: 0.85em; }
+.up-row > span:first-child { width: 4.5em; }
+.up-row button { min-width: 4.5em; }
+.pips { display: flex; gap: 0.15em; }
+.pips i { width: 0.7em; height: 0.9em; background: #5a4a6a; box-shadow: 0 0 0 0.08em #000; }
+.pips i.on { background: #ffd21f; }
+.pips i.flash { animation: flash 0.5s steps(2) 3; }
+@keyframes flash { 50% { background: #fff; } }
+.up-row.bad { animation: shake 0.3s; }
+@keyframes shake { 25% { transform: translateX(-0.3em); } 75% { transform: translateX(0.3em); } }
+#garage button.poor { opacity: 0.6; }
+.desc { margin: 0.2em 0; font-size: 0.75em; line-height: 1.25; }
+.note { margin: 0.3em 0 0; font-size: 0.8em; color: #ff9a8a; }
+.gfoot { display: flex; align-items: center; gap: 0.8em; margin-top: 0.4em; }
+.gfoot .hint { margin: 0; font-size: 0.85em; text-align: left; }
+.tip { margin: 0.2em 0 0.4em; color: #7dff8a; font-weight: bold; }

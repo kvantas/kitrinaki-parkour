@@ -5,7 +5,7 @@ import { groundAt } from '../game/terrain.js';
 import { paletteFor } from './palettes.js';
 import { sceneFor, drawParallax } from './parallax.js';
 import { drawGround, drawLoops } from './ground.js';
-import { getSprites, wheelFrame, CAR_ORIGIN, WHEEL_SIZE } from './sprites.js';
+import { getSprites, wheelFrame } from './sprites.js';
 import { drawDebug } from './debugOverlay.js';
 
 export const PX_PER_M = 16;
@@ -25,7 +25,7 @@ function makeView(ctx, cam, shake) {
 
 export function render(ctx, run, alpha, fx) {
   const pal = paletteFor(run.trackDef);
-  const sprites = getSprites(run.car.spec.color);
+  const sprites = getSprites(run.car.spec);
   const view = makeView(ctx, run.camera, fx.shake.offset());
   ctx.imageSmoothingEnabled = false;
 
@@ -61,12 +61,13 @@ function drawCar(ctx, run, sprites, view, alpha) {
     ctx.save();
     ctx.translate(view.sx(c.x), view.sy(c.y));
     ctx.rotate(-c.angle);
-    ctx.drawImage(sprites.car, -CAR_ORIGIN.x, -CAR_ORIGIN.y);
+    ctx.drawImage(sprites.car, -sprites.carOrigin.x, -sprites.carOrigin.y);
     ctx.restore();
   }
   for (const w of car.wheels) {
     const p = interpolated(w.body, alpha);
-    ctx.drawImage(wheelFrame(sprites, p.angle), view.sx(p.x) - WHEEL_SIZE / 2, view.sy(p.y) - WHEEL_SIZE / 2);
+    const frame = wheelFrame(sprites, p.angle);
+    ctx.drawImage(frame, view.sx(p.x) - frame.width / 2, view.sy(p.y) - frame.height / 2);
   }
 }
 

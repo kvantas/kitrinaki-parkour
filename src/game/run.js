@@ -19,7 +19,7 @@ import { GROUND, LOOP_A, LOOP_B } from './layers.js';
 export const STEP = 1 / 120;
 const LOST_DELAY = 1.5;     // s between the explosion and the "Έχασες!" panel
 const RESULT_DELAY = 1.2;   // s between crossing the line and the "Τερματισμός!" panel
-const PICKUP_RADIUS = 1.0;  // m from chassis centre or a wheel centre
+const PICKUP_RADIUS = 1.0;  // m from chassis centre or a wheel centre (× the car's coin magnet)
 const POPUP_LIFE = 2.2;     // s
 const LAND_MIN_AIR = 0.3;   // s in the air before a touchdown counts as a landing
 
@@ -38,7 +38,9 @@ export class Run {
 
     const startX = opts.startX ?? this.terrain.startX + 4;
     const g = groundAt(this.terrain, startX);
-    this.car = new Car(this.world, carSpec, startX, g.y + 0.75);
+    const lift = Math.max(...carSpec.wheels.map(w => w.radius - w.y)) + 0.05; // wheels just above the ground
+    this.car = new Car(this.world, carSpec, startX, g.y + lift);
+    this.pickupRadius = PICKUP_RADIUS * (carSpec.magnet ?? 1);
     this.car.onExplode = () => this.onExplode();
 
     this.camera = new Camera();
@@ -130,7 +132,7 @@ export class Run {
 
     const spots = [c, ...car.wheels.map(w => w.body)];
     for (const coin of this.coins) {
-      if (coin.got || !spots.some(b => Math.hypot(b.x - coin.x, b.y - coin.y) < PICKUP_RADIUS)) continue;
+      if (coin.got || !spots.some(b => Math.hypot(b.x - coin.x, b.y - coin.y) < this.pickupRadius)) continue;
       coin.got = true;
       this.events.push({ type: 'coin', x: coin.x, y: coin.y });
     }

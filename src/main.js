@@ -10,10 +10,12 @@ import { recordResult, isUnlocked, worldOf } from './game/progress.js';
 import { render } from './render/renderer.js';
 import { Fx } from './render/fx.js';
 import { groundAt } from './game/terrain.js';
-import { CARS } from './cars/specs.js';
+import { CARS, CAR_LIST } from './cars/specs.js';
+import { carSpecFor } from './game/shop.js';
 import { GameAudio } from './audio/audio.js';
 import { LEVELS, nextLevelId } from './levels/index.js';
 import { Menus, fmt } from './ui/menus.js';
+import * as garage from './ui/garage.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -42,7 +44,7 @@ document.addEventListener('visibilitychange', () => {
   pause();
 });
 
-let mode, settingsFrom, run, runInfo, levelId, attract = false, timeScale = 1;
+let mode, settingsFrom, garageFrom, run, runInfo, levelId, attract = false, timeScale = 1;
 
 function setMode(m, data) {
   mode = m;
@@ -53,7 +55,7 @@ function setMode(m, data) {
 // Bot driving 1-1 behind the menus; its sound effects are not played.
 function startAttract() {
   endRun();
-  run = new Run(LEVELS['1-1'], CARS.kitrinaki);
+  run = new Run(LEVELS['1-1'], carSpecFor(save));
   attract = true;
   audio.playMusic(1);
   fx.reset();
@@ -61,10 +63,10 @@ function startAttract() {
   popupsEl.replaceChildren();
 }
 
-function startLevel(id, opts) {
+function startLevel(id, opts, carId) {
   endRun();
   levelId = id;
-  run = new Run(LEVELS[id], CARS.kitrinaki, opts);
+  run = new Run(LEVELS[id], carSpecFor(save, carId), opts);
   attract = false;
   runInfo = { startX: run.car.chassis.x };
   save.stats.runs++;
@@ -94,11 +96,12 @@ function pause() {
 function finishRun() {
   endRun();
   const r = run.result;
+  const before = save.coins;
   const rec = recordResult(save, levelId, r);
   persist();
   if (!r.finished) return setMode('lost', { hasCheckpoint: !!run.checkpoint });
   const next = nextLevelId(levelId);
-  setMode('results', { r, rec, total: save.coins, hasNext: !!next && isUnlocked(save, next) });
+  setMode('results', { r, rec, total: save.coins, hasNext: !!next && isUnlocked(save, next), tip: garage.newlyAffordable(save, before) });
 }
 
 function act(name, arg) {
@@ -111,6 +114,13 @@ function act(name, arg) {
     case 'next': return startLevel(nextLevelId(levelId));
     case 'checkpoint': return startLevel(levelId, run.checkpoint);
     case 'resume': return setMode('play');
+    case 'garage': garageFrom = { mode, data: menus.data }; return setMode('garage', { car: Math.max(0, CAR_LIST.findIndex(c => c.id === save.cars.selected)) });
+    case 'closeGarage': return enterMenu(garageFrom.mode, garageFrom.data);
+    case 'carPrev': case 'carNext': case 'carBuy': case 'carPick': case 'upgrade': {
+      menus.refresh(garage.act(save, name, arg, menus.data));
+      persist();
+      return name === 'carPick' ? startAttract() : undefined;
+    }
     case 'settings': settingsFrom = mode; return setMode('settings');
     case 'closeSettings': return setMode(settingsFrom);
     case 'mute': return audio.toggleMute();
@@ -215,8 +225,8 @@ function frame(now) {
 }
 
 // ?level=1-2 is a developer shortcut: start that level directly, ignoring locks.
-const wanted = new URLSearchParams(location.search).get('level');
-if (LEVELS[wanted]) startLevel(wanted); else { startAttract(); setMode('title'); }
+const params = new URLSearchParams(location.search), wanted = params.get('level');
+if (LEVELS[wanted]) startLevel(wanted, undefined, CARS[params.get('car')]?.id); else { startAttract(); setMode('title'); } // &car=mini tries any car
 requestAnimationFrame(frame);
 
 // Handy for debugging from the console.

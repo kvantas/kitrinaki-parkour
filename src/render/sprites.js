@@ -33,6 +33,8 @@ export function shade(hex, f) {
   return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
 }
 
+const PX = 16;
+
 // --- Car body -------------------------------------------------------------
 // 45×19 px, origin (22, 14): chassis box and cabin of src/cars/specs.js at 16 px/m.
 export const CAR_ORIGIN = { x: 22, y: 14 };
@@ -78,26 +80,135 @@ function buildCar(color) {
   });
 }
 
-// --- Wheel: 24 rotation frames drawn per pixel so every angle is clean -------
-export const WHEEL_SIZE = 14;
+// --- Other cars: rasterised from the physics body polygons at 16 px/m, so the sprite fits
+// them by construction. A `look` adds the details; ops are painted in order and clipped to the
+// body. Coordinates are metres in the car's local frame (+x front, +y up, origin = centre of mass).
+const area2 = v => v.reduce((a, p, i) => a + p.x * v[(i + 1) % v.length].y - v[(i + 1) % v.length].x * p.y, 0);
+// Point inside a convex polygon, at least `margin` metres from every edge.
+function inside(verts, x, y, margin = 0) {
+  const sign = Math.sign(area2(verts));
+  return verts.every((p, i) => {
+    const q = verts[(i + 1) % verts.length];
+    return sign * ((q.x - p.x) * (y - p.y) - (q.y - p.y) * (x - p.x)) / Math.hypot(q.x - p.x, q.y - p.y) >= margin;
+  });
+}
+
+const shapeTests = {
+  rect: (x0, y0, x1, y1) => (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1,
+  disc: (cx, cy, r) => (x, y) => Math.hypot(x - cx, y - cy) <= r,
+};
+
+const LOOKS = {
+  tzip: {
+    accent: '#3c4c1c', helmet: '#e8a020', driver: [-0.4, 0.66, 0.2], window: 0.1, cabin: 1,
+    ops: [['rect', 'A', -1.5, -0.25, 1.5, -0.1], ['rect', 'A', -1.25, 0.9, 0.45, 1.0], ['rect', 'k', 1.4, -0.2, 1.5, 0.0],
+      ['rect', 'd', -1.1, 0.0, -1.05, 0.34], ['rect', 'l', 1.38, 0.12, 1.5, 0.26], ['rect', 'r', -1.5, 0.12, -1.38, 0.26]],
+  },
+  mini: {
+    accent: '#2f78b0', helmet: '#f0d020', driver: [-0.2, 0.5, 0.17], window: 0.1, cabin: 1,
+    ops: [['rect', 'A', -1.1, -0.2, 1.1, -0.1], ['rect', 'a', -1.1, 0.05, 1.1, 0.1], ['rect', 'l', 1.0, 0.06, 1.1, 0.19], ['rect', 'r', -1.1, 0.06, -1.0, 0.19]],
+  },
+  agonistiko: {
+    accent: '#f4f4f4', helmet: '#f4f4f4', driver: [-0.18, 0.46, 0.14], window: 0.04, cabin: 1,
+    ops: [['rect', 'a', -1.7, 0.0, 1.6, 0.06], ['rect', 'A', -1.7, -0.2, 1.7, -0.12], ['rect', 'a', -1.7, 0.2, -1.3, 0.25],
+      ['rect', 'l', 1.45, 0.0, 1.62, 0.1], ['rect', 'r', -1.7, 0.05, -1.62, 0.2]],
+  },
+  teras: {
+    accent: '#f0c020', helmet: '#e0e0e8', driver: [-0.2, 0.86, 0.2], window: 0.1, cabin: 1, chunky: true,
+    ops: [['rect', 'A', -1.5, 0.0, 1.5, 0.12], ['rect', 'a', -1.5, 0.3, 1.5, 0.36], ['rect', 'l', 1.38, 0.38, 1.5, 0.52], ['rect', 'r', -1.5, 0.38, -1.38, 0.52],
+      ['rect', 'k', 1.3, 0.1, 1.5, 0.2]],
+  },
+  selinakatos: {
+    accent: '#8890a8', helmet: '#f4f4f4', driver: [-0.2, 0.56, 0.2], window: null, cabin: 1, hollow: 0.2,
+    ops: [['rect', 'k', -0.5, 0.1, -0.1, 0.3], ['rect', 'A', -1.5, -0.15, 1.5, -0.05], ['rect', 'l', 1.38, -0.05, 1.5, 0.08], ['rect', 'r', -1.5, -0.05, -1.38, 0.08],
+      ['rect', 'a', 0.5, -0.05, 1.1, 0.0]],
+  },
+  baniera: {
+    accent: '#4a90d0', helmet: '#7ad0f0', driver: [-0.05, 0.54, 0.2], window: null, cabin: 1,
+    ops: [['rect', 'a', -1.15, 0.27, 1.15, 0.35], ['rect', 'A', -1.0, -0.2, 1.0, -0.12], ['disc', 'W', 0.45, 0.1, 0.07], ['disc', 'W', 0.7, 0.18, 0.05], ['disc', 'W', -0.6, 0.12, 0.06],
+      ['rect', 'g', -1.05, 0.35, -0.9, 0.5], ['rect', 'l', 1.05, 0.1, 1.15, 0.2], ['rect', 'r', -1.15, 0.1, -1.05, 0.2]],
+  },
+};
+
+function buildCarFrom(spec) {
+  const look = LOOKS[spec.id];
+  const pts = spec.body.flat();
+  const minX = Math.min(...pts.map(p => p.x)), maxX = Math.max(...pts.map(p => p.x));
+  const minY = Math.min(...pts.map(p => p.y)), maxY = Math.max(...pts.map(p => p.y));
+  const ox = Math.round(-minX * PX), oy = Math.round(maxY * PX);
+  const W = ox + Math.round(maxX * PX), H = oy + Math.round(-minY * PX);
+  const mx = px => (px + 0.5 - ox) / PX, my = py => (oy - py - 0.5) / PX;
+  const g = Array.from({ length: H }, () => Array(W).fill('.'));
+  const cells = f => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) f(x, y, mx(x), my(y)); };
+
+  cells((x, y, X, Y) => { if (spec.body.some(b => inside(b, X, Y))) g[y][x] = 'Y'; });
+  // light top edge, dark underside
+  cells((x, y) => {
+    if (g[y][x] !== 'Y') return;
+    if ((g[y - 1]?.[x] ?? '.') === '.') g[y][x] = 'y';
+    else if ((g[y + 2]?.[x] ?? '.') === '.') g[y][x] = 'd';
+  });
+  const cabin = spec.body[look.cabin];
+  if (look.window != null) {
+    cells((x, y, X, Y) => { if (inside(cabin, X, Y, look.window)) g[y][x] = (x + y) % 9 === 0 ? 'W' : 'w'; });
+  }
+  if (look.hollow) cells((x, y, X, Y) => { if (inside(cabin, X, Y, look.hollow)) g[y][x] = 'x'; });
+  for (const [kind, ch, ...a] of look.ops) {
+    const test = shapeTests[kind](...a);
+    cells((x, y, X, Y) => { if (g[y][x] !== '.' && test(X, Y)) g[y][x] = ch; });
+  }
+  // driver: helmet, dark visor, face (same look as the Kitrinaki driver)
+  const [hx, hy, hr] = look.driver, r = hr * PX + 0.3;
+  cells((x, y, X, Y) => {
+    const dx = X - hx, dy = (Y - hy) * -1, d = Math.hypot(dx, dy) * PX;
+    if (d > r || g[y][x] === '.') return;
+    g[y][x] = dy < 0 || dx * PX < -r / 3 ? 'h' : dy < r / 3 && dx * PX >= r / 3 ? 'k' : 's';
+  });
+  // wheel arches
+  for (const w of spec.wheels) {
+    cells((x, y, X, Y) => { if (g[y][x] !== '.' && g[y][x] !== 'x' && Math.hypot(X - w.x, Y - w.y) * PX < w.radius * PX + 1) g[y][x] = 'k'; });
+  }
+  // outline = any pixel touching transparency (hollow cells count as transparent)
+  const empty = c => c === '.' || c === 'x';
+  const out = g.map(r2 => r2.map(c => (c === 'x' ? '.' : c)));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (empty(g[y][x])) continue;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (empty(g[y + dy]?.[x + dx] ?? '.')) out[y][x] = 'o';
+    }
+  }
+  const c = spec.color;
+  return {
+    canvas: fromRows(out.map(r2 => r2.join('')), {
+      Y: c, y: shade(c, 0.4), d: shade(c, -0.2), o: shade(c, -0.65), a: look.accent, A: shade(look.accent, -0.3),
+      w: '#6fc3f0', W: '#d0f0ff', h: look.helmet, s: '#f0b890', k: '#2a2630', g: '#a0a0a8', l: '#fffbd0', r: '#e02828',
+    }),
+    origin: { x: ox, y: oy },
+  };
+}
+
+// --- Wheel: 24 rotation frames per radius, drawn per pixel so every angle is clean ----
 const WHEEL_FRAMES = 24;
 
-function buildWheelFrame(i) {
-  const cv = makeCanvas(WHEEL_SIZE, WHEEL_SIZE), g = cv.getContext('2d');
-  const phase = i / WHEEL_FRAMES * Math.PI * 2, c = WHEEL_SIZE / 2;
-  for (let y = 0; y < WHEEL_SIZE; y++) for (let x = 0; x < WHEEL_SIZE; x++) {
+function buildWheelFrame(i, R, chunky) {
+  const size = 2 * Math.ceil(R), c = size / 2;
+  const cv = makeCanvas(size, size), g = cv.getContext('2d');
+  const phase = i / WHEEL_FRAMES * Math.PI * 2;
+  const lugs = 2 * Math.round(R * 0.7), treadIn = R * (chunky ? 0.55 : 0.65);
+  const seg = Math.PI / (lugs / 2), spokeW = 0.9 * R / 6.6, fifth = Math.PI * 2 / 5;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const dx = x + 0.5 - c, dy = y + 0.5 - c, d = Math.hypot(dx, dy);
-    if (d > 6.6) continue;
+    if (d > R) continue;
     const a = Math.atan2(dy, dx) + phase;         // screen angle, wheel turned by `phase`
+    const lug = Math.floor(a / seg + 100) % 2;
     let col;
-    if (d > 6.0) col = '#0e0e12';                 // tyre outline
-    else if (d > 4.3) col = Math.floor(a / (Math.PI / 5) + 100) % 2 ? '#2a2a32' : '#3a3a44'; // tread lugs
-    else if (d < 1.5) col = '#e8eaf0';            // hub
+    if (d > R - 0.6) col = chunky && lug ? '#3c3c46' : '#0e0e12'; // tyre outline (knobbly on the monster)
+    else if (d > treadIn) col = lug ? (chunky ? '#1c1c22' : '#2a2a32') : (chunky ? '#44444e' : '#3a3a44'); // tread lugs
+    else if (d < R * 0.23) col = '#e8eaf0';       // hub
     else {
       col = '#c4c8d0';                            // rim
-      const k = ((a % (Math.PI * 2 / 5)) + Math.PI * 2 / 5) % (Math.PI * 2 / 5);
-      const spoke = Math.min(k, Math.PI * 2 / 5 - k) * d < 0.9;
-      if (spoke) col = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.6 ? '#ff5a3c' : '#6a7080';
+      const k = ((a % fifth) + fifth) % fifth;
+      if (Math.min(k, fifth - k) * d < spokeW) col = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.6 ? '#ff5a3c' : '#6a7080';
     }
     g.fillStyle = col;
     g.fillRect(x, y, 1, 1);
@@ -148,11 +259,14 @@ function buildBanner() {
 
 const cache = new Map();
 
-export function getSprites(carColor) {
-  if (cache.has(carColor)) return cache.get(carColor);
+// Sprites for a car spec (cached by car id): body + its origin, wheel frames, and the shared extras.
+export function getSprites(spec) {
+  if (cache.has(spec.id)) return cache.get(spec.id);
+  const body = spec.id === 'kitrinaki' ? { canvas: buildCar(spec.color), origin: CAR_ORIGIN } : buildCarFrom(spec);
+  const R = spec.wheels[0].radius * PX + 0.2;
   const s = {
-    car: buildCar(carColor),
-    wheel: Array.from({ length: WHEEL_FRAMES }, (_, i) => buildWheelFrame(i)),
+    car: body.canvas, carOrigin: body.origin,
+    wheel: Array.from({ length: WHEEL_FRAMES }, (_, i) => buildWheelFrame(i, R, !!LOOKS[spec.id]?.chunky)),
     coin: Array.from({ length: 6 }, (_, i) => buildCoinFrame(i)),
     flag: {
       white: [0, 1, 2].map(f => buildFlagCloth('#f4f4f4', f)),
@@ -160,7 +274,7 @@ export function getSprites(carColor) {
     },
     banner: buildBanner(),
   };
-  cache.set(carColor, s);
+  cache.set(spec.id, s);
   return s;
 }
 

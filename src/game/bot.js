@@ -1,9 +1,13 @@
 // A simple automatic driver, used by tests to prove a track can be finished.
 // On the ground: full gas unless the car is doing a big wheelie (measured
-// against the surface the wheels actually touch, so loops work too).
+// against the surface the wheels actually touch, so loops work too), and no
+// faster than the speed the levels are built for (faster cars could go
+// quicker, but a careful player wouldn't on bumps and steps).
 // In the air: gas/brake (with a little damping) to match the slope it will land on.
 
 import { groundAt } from './terrain.js';
+
+export const CRUISE = 18.5; // m/s ≈ 67 km/h, the starter car's top speed is 18 m/s
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -23,7 +27,7 @@ export function botInput(run) {
   const car = run.car, c = car.chassis;
   if (!car.airborne) {
     const angle = surfaceAngle(car) ?? groundAt(run.terrain, c.x).angle;
-    return { gas: wrap(c.angle - angle) < 0.5, brake: false };
+    return { gas: wrap(c.angle - angle) < 0.5 && car.forwardSpeed < CRUISE, brake: false };
   }
   const g = groundAt(run.terrain, c.x + c.vx * 0.4);
   const target = Number.isFinite(g.y) ? g.angle : 0;

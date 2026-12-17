@@ -3,6 +3,7 @@
 // focus highlight moves with the arrow keys; Enter/Space select, Esc goes back).
 
 import { PALETTES } from '../render/palettes.js';
+import * as garage from './garage.js';
 import { WORLDS, worldLevels, worldStars, worldOpen, isUnlocked } from '../game/progress.js';
 
 export const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
@@ -25,7 +26,7 @@ const WALLET = new Set(['title', 'worlds', 'levels', 'paused', 'settings']);
 const SCREENS = {
   title: {
     html: () => `<div class="panel menu" id="title"><h1 class="logo">Κιτρινάκι</h1><p class="sub">Parkour με αμαξάκι</p>
-      <div class="row">${btn('worlds', 'Παίξε')}${btn('settings', 'Ρυθμίσεις')}</div></div>`,
+      <div class="row">${btn('worlds', 'Παίξε')}${btn('garage', 'Γκαράζ')}${btn('settings', 'Ρυθμίσεις')}</div></div>`,
   },
 
   worlds: {
@@ -49,8 +50,15 @@ const SCREENS = {
         return btn('level', `<b>${n}</b>${info}`, { arg: l.id, disabled: !open, cls: 'card lvl', hint: l.name });
       });
       return `<div class="panel menu"><h2>${w.name}</h2><div class="grid lvls">${cells.join('')}</div>
-        <p class="hint">&nbsp;</p><div class="row">${btn('worlds', 'Πίσω')}</div></div>`;
+        <p class="hint">&nbsp;</p><div class="row">${btn('worlds', 'Πίσω')}${btn('garage', 'Γκαράζ')}</div></div>`;
     },
+  },
+
+  garage: {
+    back: 'closeGarage', keys: { ArrowLeft: 'carPrev', KeyA: 'carPrev', KeyQ: 'carPrev', PageUp: 'carPrev', ArrowRight: 'carNext', KeyD: 'carNext', KeyE: 'carNext', PageDown: 'carNext' },
+    html: ({ save }, data) => garage.html(save, data),
+    after: (root, { save }, data) => garage.after(root, save, data),
+    first: () => 'upgrade',
   },
 
   paused: {
@@ -61,11 +69,12 @@ const SCREENS = {
 
   results: {
     back: 'levels', keys: { KeyR: 'again', KeyN: 'next' },
-    html: (_, { r, rec, hasNext, total }) => `<div class="panel menu" id="finished"><h1>Τερματισμός!</h1>
+    html: (_, { r, rec, hasNext, total, tip }) => `<div class="panel menu" id="finished"><h1>Τερματισμός!</h1>
       <div id="stars">${[0, 1, 2].map(i => `<span class="${i < r.stars ? 'on' : 'off'}" style="animation-delay:${0.3 + i * 0.4}s">★</span>`).join('')}</div>
       <p id="results">Χρόνος ${fmt(r.time)} (στόχος ${fmt(r.targetTime)})${rec.newBestTime ? ' <em>Νέο ρεκόρ!</em>' : ''}<br>
         Νομίσματα ${r.collected}/${r.total} · Μπόνους +${r.bonus}<br>
         Κέρδισες <em>● ${rec.earned}</em> · Σύνολο ● ${total}</p>
+      ${tip ? '<p class="tip">Μπορείς να αγοράσεις κάτι στο Γκαράζ!</p>' : ''}
       <div class="row">${btn('again', 'Ξανά')}${btn('levels', 'Πίστες')}${btn('next', 'Επόμενη', { disabled: !hasNext })}</div></div>`,
     first: ({ hasNext }) => (hasNext ? 'next' : 'again'),
   },
@@ -138,7 +147,9 @@ export class Menus {
 
   render() {
     const wallet = WALLET.has(this.name) ? `<div id="wallet">● ${this.save.coins}</div>` : '';
-    this.root.innerHTML = wallet + SCREENS[this.name].html({ save: this.save, confirm: this.data.confirm }, this.data);
+    const ctx = { save: this.save, confirm: this.data.confirm };
+    this.root.innerHTML = wallet + SCREENS[this.name].html(ctx, this.data);
+    SCREENS[this.name].after?.(this.root, ctx, this.data);
   }
 
   items() { return [...this.root.querySelectorAll('[data-act]:not(:disabled)')]; }
@@ -174,14 +185,13 @@ export class Menus {
   key(code) {
     if (!this.name) return false;
     const screen = SCREENS[this.name];
-    if (ARROWS[code]) this.move(...ARROWS[code]);
+    if (screen.keys?.[code]) {
+      const b = this.root.querySelector(`[data-act="${screen.keys[code]}"]`);
+      if (!b?.disabled) this.onAction(screen.keys[code], '');
+    } else if (ARROWS[code]) this.move(...ARROWS[code]);
     else if (code === 'Enter' || code === 'Space') { this.focused()?.click(); }
     else if (code === 'Escape' && screen.back) this.onAction(screen.back, '');
-    else if (screen.keys?.[code]) {
-      const b = this.root.querySelector(`[data-act="${screen.keys[code]}"]`);
-      if (b?.disabled) return true;
-      this.onAction(screen.keys[code], '');
-    } else return false;
+    else return false;
     return true;
   }
 }
