@@ -30,7 +30,7 @@ export const CARS = {
     grip: 1.0,              // tyre friction factor (× surface factor)
     rollingResistance: 0.015,
     dragArea: 0.7,          // Cd·A in m²
-    airControl: 700,        // N·m extra chassis torque while airborne
-    maxAirSpin: 4.5,        // rad/s limit for air control
+    airControl: 380,        // N·m extra chassis torque while airborne (tuned in step 2)
+    maxAirSpin: 3.0,        // rad/s limit for air control
   },
 };

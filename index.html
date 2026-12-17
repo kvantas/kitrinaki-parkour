@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Κιτρινάκι Parkour</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="stage">
+    <canvas id="game" width="384" height="216"></canvas>
+    <div id="hud">
+      <span id="speed">0 km/h</span>
+      <span id="help">→ / D: γκάζι · ← / A: φρένο / όπισθεν · R: ξανά</span>
+    </div>
+    <div id="lost" class="panel hidden">
+      <h1>Έχασες!</h1>
+      <button id="retry">Ξανά <small>(Enter)</small></button>
+    </div>
+  </div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

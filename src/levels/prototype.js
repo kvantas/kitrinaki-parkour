@@ -1,0 +1,27 @@
+// Prototype track for step 2: a bit of everything to tune the car's feel.
+export const TEST_TRACK = {
+  name: 'Δοκιμαστική πίστα',
+  start: { x: 0, y: 0 },
+  killY: -25,
+  pieces: [
+    { type: 'flat', len: 25 },
+    { type: 'hill', len: 30, height: 3 },
+    { type: 'hill', len: 22, height: 2 },
+    { type: 'flat', len: 10 },
+    { type: 'kicker', len: 10, rise: 2.5 },
+    { type: 'gap', len: 9, rise: -1.5 },
+    { type: 'landing', len: 14, drop: 3 },
+    { type: 'flat', len: 12 },
+    { type: 'bumps', len: 16, height: 0.35, count: 6 },
+    { type: 'flat', len: 8 },
+    { type: 'slope', len: 20, rise: 7 },
+    { type: 'flat', len: 6 },
+    { type: 'landing', len: 22, drop: 7 },
+    { type: 'flat', len: 10 },
+    { type: 'kicker', len: 12, rise: 3.5 },
+    { type: 'gap', len: 16, rise: -2 },
+    { type: 'landing', len: 20, drop: 4 },
+    { type: 'hill', len: 14, height: -1.5 },
+    { type: 'flat', len: 30 },
+  ],
+};
