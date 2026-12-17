@@ -1,76 +1,133 @@
-// Entry point: fixed-timestep loop (120 Hz physics, render every frame).
+// Entry point: fixed-timestep loop (120 Hz physics, render every frame) and the screen flow.
+//   title → worlds → levels → play ⇄ paused / lost / results; settings from title or pause.
+// Behind the menus the canvas shows an attract mode: the bot driving level 1-1.
 
 import { Input } from './core/input.js';
+import * as store from './core/save.js';
 import { Run, STEP } from './game/run.js';
+import { botInput } from './game/bot.js';
+import { recordResult, isUnlocked, worldOf } from './game/progress.js';
 import { render } from './render/renderer.js';
 import { Fx } from './render/fx.js';
 import { groundAt } from './game/terrain.js';
 import { CARS } from './cars/specs.js';
 import { GameAudio } from './audio/audio.js';
-import { LEVELS, LEVEL_LIST, nextLevelId } from './levels/index.js';
+import { LEVELS, nextLevelId } from './levels/index.js';
+import { Menus, fmt } from './ui/menus.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const stage = document.getElementById('stage');
 const $ = id => document.getElementById(id);
-const speedEl = $('speed'), timeEl = $('time'), coinsEl = $('coins'), popupsEl = $('popups');
-const lostEl = $('lost'), finishedEl = $('finished'), checkpointBtn = $('checkpoint'), nextBtn = $('next');
+const speedEl = $('speed'), timeEl = $('time'), coinsEl = $('coins'), popupsEl = $('popups'), soundEl = $('sound');
 const input = new Input();
 const fx = new Fx();
-const audio = new GameAudio();
-const soundEl = $('sound');
-const worldOf = id => Number(id.split('-')[0]);
-const showSound = () => { soundEl.textContent = audio.settings.muted ? '🔇 Ήχος: όχι' : '🔈 Ήχος: ναι'; };
-audio.onChange = showSound;
+
+// Save: loaded once, written at meaningful moments.
+const save = store.load();
+const persist = () => store.save(save);
+const audio = new GameAudio(save.settings, persist);
+const menus = new Menus($('menu'), save, act);
+
+const showSound = () => { soundEl.textContent = save.settings.muted ? '🔇 Ήχος: όχι' : '🔈 Ήχος: ναι'; };
+audio.onChange = () => { showSound(); if (mode === 'settings') menus.refresh(); };
 showSound();
-soundEl.addEventListener('mousedown', e => e.preventDefault()); // keep keyboard focus off the button
+stage.addEventListener('mousedown', e => e.target.closest('button') && e.preventDefault()); // keep keyboard focus off buttons
 soundEl.addEventListener('click', () => audio.toggleMute());
+$('pause').addEventListener('click', pause);
 document.addEventListener('click', e => e.target.closest('button') && audio.click());
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  persist();
+  pause();
+});
 
-// Until the menus of step 6 exist: ?level=1-2 in the URL, keys 1/2/3.
-let levelId = new URLSearchParams(location.search).get('level');
-if (!LEVELS[levelId]) levelId = LEVEL_LIST[0].id;
+let mode, settingsFrom, run, runInfo, levelId, attract = false, timeScale = 1;
 
-let run, resultsShown = false, timeScale = 1;
-function start(opts) {
-  run = new Run(LEVELS[levelId], CARS.kitrinaki, opts);
-  audio.playMusic(worldOf(levelId));
-  resultsShown = false;
+function setMode(m, data) {
+  mode = m;
+  stage.dataset.mode = m;
+  if (m === 'play') menus.hide(); else menus.show(m, data);
+}
+
+// Bot driving 1-1 behind the menus; its sound effects are not played.
+function startAttract() {
+  endRun();
+  run = new Run(LEVELS['1-1'], CARS.kitrinaki);
+  attract = true;
+  audio.playMusic(1);
   fx.reset();
   timeScale = 1;
-  lostEl.classList.add('hidden');
-  finishedEl.classList.add('hidden');
   popupsEl.replaceChildren();
 }
-const restart = () => start();
-const fromFlag = () => run.checkpoint && start(run.checkpoint);
-const nextLevel = () => {
-  const next = nextLevelId(levelId);
-  if (next) { levelId = next; history.replaceState(null, '', `?level=${levelId}`); }
-  restart();
-};
-function loadLevel(id) {
-  if (!LEVELS[id]) return;
+
+function startLevel(id, opts) {
+  endRun();
   levelId = id;
-  history.replaceState(null, '', `?level=${id}`);
-  restart();
+  run = new Run(LEVELS[id], CARS.kitrinaki, opts);
+  attract = false;
+  runInfo = { startX: run.car.chassis.x };
+  save.stats.runs++;
+  audio.playMusic(worldOf(id));
+  fx.reset();
+  timeScale = 1;
+  popupsEl.replaceChildren();
+  setMode('play');
 }
-$('retry').addEventListener('click', restart);
-checkpointBtn.addEventListener('click', fromFlag);
-$('again').addEventListener('click', restart);
-nextBtn.addEventListener('click', nextLevel);
-restart();
 
-const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+// Adds the metres driven in the current run to the stats (once per run).
+function endRun() {
+  if (!runInfo) return;
+  save.stats.distance += Math.max(0, run.car.chassis.x - runInfo.startX);
+  runInfo = null;
+}
 
-function showResults() {
+function enterMenu(m, data) {
+  if (!attract) startAttract();
+  setMode(m, data);
+}
+
+function pause() {
+  if (mode === 'play') setMode('paused');
+}
+
+function finishRun() {
+  endRun();
   const r = run.result;
-  $('stars').innerHTML = [0, 1, 2].map(i => `<span class="${i < r.stars ? '' : 'off'}">★</span>`).join('');
-  $('results').innerHTML =
-    `Χρόνος: ${fmt(r.time)} (στόχος ${fmt(r.targetTime)})<br>` +
-    `Νομίσματα: ${r.collected}/${r.total}<br>Μπόνους: +${r.bonus}`;
-  nextBtn.disabled = !nextLevelId(levelId);
-  finishedEl.classList.remove('hidden');
+  const rec = recordResult(save, levelId, r);
+  persist();
+  if (!r.finished) return setMode('lost', { hasCheckpoint: !!run.checkpoint });
+  const next = nextLevelId(levelId);
+  setMode('results', { r, rec, total: save.coins, hasNext: !!next && isUnlocked(save, next) });
+}
+
+function act(name, arg) {
+  switch (name) {
+    case 'title': case 'worlds': return enterMenu(name);
+    case 'world': return enterMenu('levels', { world: Number(arg) });
+    case 'levels': return enterMenu('levels', { world: worldOf(levelId) });
+    case 'level': return startLevel(arg);
+    case 'again': return startLevel(levelId);
+    case 'next': return startLevel(nextLevelId(levelId));
+    case 'checkpoint': return startLevel(levelId, run.checkpoint);
+    case 'resume': return setMode('play');
+    case 'settings': settingsFrom = mode; return setMode('settings');
+    case 'closeSettings': return setMode(settingsFrom);
+    case 'mute': return audio.toggleMute();
+    case 'vol': {
+      const [key, dir] = arg.split(':');
+      const v = Math.round((save.settings[key] + Number(dir) * 0.1) * 10) / 10;
+      return audio.set({ [key]: Math.min(1, Math.max(0, v)) });
+    }
+    case 'wipeAsk': return menus.refresh({ confirm: true }, 'wipeNo');
+    case 'wipeNo': return menus.refresh({ confirm: false });
+    case 'wipe':
+      store.resetSave(save);
+      persist();
+      audio.apply();
+      menus.refresh({ confirm: false });
+      return showSound();
+  }
 }
 
 function resize() {
@@ -87,10 +144,25 @@ resize();
 const SLOWMO = { enabled: true, scale: 0.55, minHeight: 4, easeIn: 6, easeOut: 20 }; // heights in m, ease rates per s
 
 function slowMoTarget() {
-  if (!SLOWMO.enabled || run.state !== 'playing') return 1;
+  if (!SLOWMO.enabled || attract || run.state !== 'playing') return 1;
   const c = run.car.chassis;
   const high = c.y - groundAt(run.terrain, c.x).y > SLOWMO.minHeight; // also true over a pit
   return run.car.airborne && c.vy < 0 && high ? SLOWMO.scale : 1;
+}
+
+function handleKeys() {
+  for (const code of input.pressed()) {
+    if (code === 'F3') fx.debug = !fx.debug;
+    else if (code === 'KeyM') audio.toggleMute();
+    else if (menus.key(code)) continue;
+    else if (mode === 'play' && (code === 'Escape' || code === 'KeyP')) pause();
+    else if (code === 'KeyR' && !attract && mode !== 'settings') startLevel(levelId);
+  }
+}
+
+// Stats from this frame's events (before they are drained).
+function countEvents() {
+  for (const e of run.events) if (e.type === 'trick' && e.label.includes('τούμπα')) save.stats.flips++;
 }
 
 const MAX_STEPS = 6;
@@ -99,48 +171,53 @@ let acc = 0, last = performance.now();
 function frame(now) {
   const realDt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  const target = slowMoTarget();
-  timeScale += (target - timeScale) * (1 - Math.exp(-(target < timeScale ? SLOWMO.easeIn : SLOWMO.easeOut) * realDt));
-  acc += realDt * timeScale;
+  handleKeys();
 
-  for (const code of input.pressed()) {
-    if (code === 'F3') fx.debug = !fx.debug;
-    else if (code === 'KeyM') audio.toggleMute();
-    else if (code === 'KeyR') restart();
-    else if (run.state === 'lost' && (code === 'Enter' || code === 'Space')) restart();
-    else if (run.state === 'lost' && code === 'KeyC') fromFlag();
-    else if (run.resultsReady && (code === 'KeyN' || code === 'Enter')) nextLevel();
-    else if (/^Digit[1-9]$/.test(code)) loadLevel(`1-${code.slice(5)}`);
+  // Paused (also while settings were opened from the pause menu): nothing advances.
+  const frozen = mode === 'paused' || (mode === 'settings' && settingsFrom === 'paused');
+  if (!frozen) {
+    const target = slowMoTarget();
+    timeScale += (target - timeScale) * (1 - Math.exp(-(target < timeScale ? SLOWMO.easeIn : SLOWMO.easeOut) * realDt));
+    acc += realDt * timeScale;
+    if (attract) {
+      const i = botInput(run);
+      run.setInput(i.gas, i.brake);
+      if (run.state === 'lost' || run.endTimer > 1.5) startAttract();
+    } else {
+      run.setInput(input.gas, input.brake);
+    }
+    let steps = 0;
+    while (acc >= STEP && steps < MAX_STEPS) { run.fixedUpdate(STEP); acc -= STEP; steps++; }
+    if (steps === MAX_STEPS) acc = 0; // too slow: drop time rather than spiral
+    if (!attract) { audio.handle(run.events); countEvents(); }
+    fx.handle(run.events, run);
+    run.events.length = 0;
+    fx.update(realDt * timeScale, run);
   }
-  run.setInput(input.gas, input.brake);
-
-  let steps = 0;
-  while (acc >= STEP && steps < MAX_STEPS) { run.fixedUpdate(STEP); acc -= STEP; steps++; }
-  if (steps === MAX_STEPS) acc = 0; // too slow: drop time rather than spiral
-
-  audio.handle(run.events);
-  fx.handle(run.events, run);
-  run.events.length = 0;
-  fx.update(realDt * timeScale, run);
-  audio.update(run, timeScale, fx.scraping);
+  audio.update(attract || frozen ? { car: run.car, state: 'idle' } : run, timeScale, fx.scraping);
   render(ctx, run, acc / STEP, fx);
-  speedEl.textContent = `${Math.round(Math.abs(run.car.forwardSpeed) * 3.6)} km/h`;
-  timeEl.textContent = fmt(run.time);
-  coinsEl.textContent = `● ${run.coinsCollected}/${run.coins.length}` + (run.bonus ? ` +${run.bonus}` : '');
-  for (const p of run.popups) {
-    if (p.shown) continue;
-    p.shown = true;
-    const el = document.createElement('div');
-    el.textContent = `${p.text} +${p.coins}`;
-    popupsEl.append(el);
-    setTimeout(() => el.remove(), 2200);
+
+  if (!attract) {
+    speedEl.textContent = `${Math.round(Math.abs(run.car.forwardSpeed) * 3.6)} km/h`;
+    timeEl.textContent = fmt(run.time);
+    coinsEl.textContent = `● ${run.coinsCollected}/${run.coins.length}` + (run.bonus ? ` +${run.bonus}` : '');
+    for (const p of run.popups) {
+      if (p.shown) continue;
+      p.shown = true;
+      const el = document.createElement('div');
+      el.textContent = `${p.text} +${p.coins}`;
+      popupsEl.append(el);
+      setTimeout(() => el.remove(), 2200);
+    }
+    if (mode === 'play' && (run.state === 'lost' || run.resultsReady)) finishRun();
   }
-  lostEl.classList.toggle('hidden', run.state !== 'lost');
-  checkpointBtn.classList.toggle('hidden', !run.checkpoint);
-  if (run.resultsReady && !resultsShown) { resultsShown = true; showResults(); }
   requestAnimationFrame(frame);
 }
+
+// ?level=1-2 is a developer shortcut: start that level directly, ignoring locks.
+const wanted = new URLSearchParams(location.search).get('level');
+if (LEVELS[wanted]) startLevel(wanted); else { startAttract(); setMode('title'); }
 requestAnimationFrame(frame);
 
 // Handy for debugging from the console.
-window.game = { get run() { return run; }, restart, loadLevel, audio };
+window.game = { get run() { return run; }, save, audio, loadLevel: id => LEVELS[id] && startLevel(id) };

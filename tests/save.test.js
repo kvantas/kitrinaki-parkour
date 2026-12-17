@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { load, save, defaultSave, migrate, resetSave, KEY, BACKUP_KEY, VERSION } from '../src/core/save.js';
+
+const memory = (init = {}) => {
+  const m = { ...init };
+  return { data: m, getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = String(v); } };
+};
+
+test('empty storage gives defaults', () => {
+  assert.deepEqual(load(memory()), defaultSave());
+});
+
+test('save then load round-trips', () => {
+  const st = memory(), d = defaultSave();
+  d.coins = 42;
+  d.levels['1-1'] = { stars: 2, bestTime: 31.5, bestCoins: 7 };
+  assert.ok(save(d, st));
+  assert.deepEqual(load(st), d);
+});
+
+test('missing or full storage never throws', () => {
+  assert.deepEqual(load(null), defaultSave());
+  assert.equal(save(defaultSave(), null), false);
+  const full = { getItem() { throw new Error('x'); }, setItem() { throw new Error('full'); } };
+  assert.deepEqual(load(full), defaultSave());
+  assert.equal(save(defaultSave(), full), false);
+});
+
+test('corrupt JSON gives defaults and keeps a backup', () => {
+  const st = memory({ [KEY]: '{oops' });
+  assert.deepEqual(load(st), defaultSave());
+  assert.equal(st.data[BACKUP_KEY], '{oops');
+});
+
+test('invalid fields are repaired, valid ones kept', () => {
+  const st = memory({ [KEY]: JSON.stringify({
+    version: 1, coins: -5, levels: { '1-1': { stars: 9, bestTime: 'x', bestCoins: 3 }, '1-2': 7 },
+    cars: { owned: ['x', 5], selected: 'nope' }, settings: { muted: 'yes', master: 3, music: 0.2 },
+    stats: { runs: 4, flips: 'a' },
+  }) });
+  const d = load(st);
+  assert.equal(d.coins, 0);
+  assert.deepEqual(d.levels, { '1-1': { stars: 3, bestTime: null, bestCoins: 3 } });
+  assert.deepEqual(d.cars, { owned: ['kitrinaki', 'x'], selected: 'kitrinaki' });
+  assert.deepEqual(d.settings, { muted: false, master: 1, music: 0.2, sfx: 0.9 });
+  assert.equal(d.stats.runs, 4);
+  assert.equal(d.stats.flips, 0);
+});
+
+test('migration chain runs step by step', () => {
+  const migrations = { 0: d => ({ ...d, coins: d.gold }), 1: d => ({ ...d, extra: true }) };
+  assert.deepEqual(migrate({ gold: 5 }, migrations, 2), { gold: 5, coins: 5, extra: true, version: 2 });
+  assert.equal(migrate({ version: 3 }, migrations, 2), null); // from the future
+  assert.equal(migrate({ version: 0 }, {}, 1), null);         // missing step
+});
+
+test('an unversioned (v0) save loads through the real chain', () => {
+  const d = load(memory({ [KEY]: JSON.stringify({ coins: 12 }) }));
+  assert.equal(d.coins, 12);
+  assert.equal(d.version, VERSION);
+});
+
+test('old audio settings are imported once, when there is no save', () => {
+  const old = JSON.stringify({ muted: true, master: 0.3 });
+  const st = memory({ 'kitrinaki.audio': old });
+  assert.deepEqual(load(st).settings, { muted: true, master: 0.3, music: 0.6, sfx: 0.9 });
+  save(defaultSave(), st);
+  assert.equal(load(st).settings.muted, false);
+});
+
+test('resetSave wipes progress but keeps the sound settings', () => {
+  const d = defaultSave(), s = d.settings;
+  d.coins = 9;
+  s.muted = true;
+  resetSave(d);
+  assert.equal(d.coins, 0);
+  assert.equal(d.settings, s);
+  assert.equal(s.muted, true);
+});

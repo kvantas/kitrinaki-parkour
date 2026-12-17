@@ -1,0 +1,192 @@
+// DOM menus drawn over the canvas. Pure view: buttons carry data-act / data-arg and are
+// reported through onAction(act, arg). Works with mouse, touch and keyboard (a visible
+// focus highlight moves with the arrow keys; Enter/Space select, Esc goes back).
+
+import { PALETTES } from '../render/palettes.js';
+import { WORLDS, worldLevels, worldStars, worldOpen, isUnlocked } from '../game/progress.js';
+
+export const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+const pct = v => `${Math.round(v * 100)}%`;
+
+const btn = (act, label, { arg = '', disabled = false, cls = '', hint = '' } = {}) =>
+  `<button type="button" class="${cls}" data-act="${act}" data-arg="${arg}" data-hint="${hint}"${hint ? ` aria-label="${hint}"` : ''}${disabled ? ' disabled' : ''}>${label}</button>`;
+
+const swatch = world => {
+  const p = PALETTES[world];
+  return `<i class="swatch" style="background:linear-gradient(${p.sky[0]},${p.sky[1]} 58%,${p.grass.mid} 58%,${p.ground.fill} 70%)"></i>`;
+};
+
+const VOLUMES = [['master', 'Ήχος γενικά'], ['music', 'Μουσική'], ['sfx', 'Εφέ']];
+const ARROWS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
+const WALLET = new Set(['title', 'worlds', 'levels', 'paused', 'settings']);
+
+// name → { back: action for Esc, keys: hotkeys, html(ctx, data), first: id to focus at first }
+const SCREENS = {
+  title: {
+    html: () => `<div class="panel menu" id="title"><h1 class="logo">Κιτρινάκι</h1><p class="sub">Parkour με αμαξάκι</p>
+      <div class="row">${btn('worlds', 'Παίξε')}${btn('settings', 'Ρυθμίσεις')}</div></div>`,
+  },
+
+  worlds: {
+    back: 'title',
+    html: ({ save }) => `<div class="panel menu"><h2>Διάλεξε κόσμο</h2><div class="grid cards">${WORLDS.map(w => {
+      const open = worldOpen(save, w.id), has = worldLevels(w.id).length > 0;
+      const { got, max } = worldStars(save, w.id);
+      const info = open ? `★ ${got}/${max}` : has ? '🔒' : 'Σύντομα';
+      return btn('world', `${swatch(w.id)}<b>${w.name}</b><span>${info}</span>`, { arg: w.id, disabled: !open, cls: 'card' });
+    }).join('')}</div><div class="row">${btn('title', 'Πίσω')}</div></div>`,
+  },
+
+  levels: {
+    back: 'worlds',
+    html: ({ save }, { world }) => {
+      const w = WORLDS.find(x => x.id === world);
+      const cells = worldLevels(world).map(l => {
+        const rec = save.levels[l.id], open = isUnlocked(save, l.id);
+        const n = l.id.split('-')[1];
+        const info = open ? `<span class="st">${stars(rec?.stars ?? 0)}</span><span>${rec?.bestTime ? fmt(rec.bestTime) : '–'}</span>` : '<span>🔒</span>';
+        return btn('level', `<b>${n}</b>${info}`, { arg: l.id, disabled: !open, cls: 'card lvl', hint: l.name });
+      });
+      return `<div class="panel menu"><h2>${w.name}</h2><div class="grid lvls">${cells.join('')}</div>
+        <p class="hint">&nbsp;</p><div class="row">${btn('worlds', 'Πίσω')}</div></div>`;
+    },
+  },
+
+  paused: {
+    back: 'resume', keys: { KeyP: 'resume' },
+    html: () => `<div class="panel menu"><h1>Παύση</h1><div class="col">
+      ${btn('resume', 'Συνέχεια')}${btn('again', 'Ξανά')}${btn('levels', 'Πίστες')}${btn('settings', 'Ρυθμίσεις')}${btn('title', 'Μενού')}</div></div>`,
+  },
+
+  results: {
+    back: 'levels', keys: { KeyR: 'again', KeyN: 'next' },
+    html: (_, { r, rec, hasNext, total }) => `<div class="panel menu" id="finished"><h1>Τερματισμός!</h1>
+      <div id="stars">${[0, 1, 2].map(i => `<span class="${i < r.stars ? 'on' : 'off'}" style="animation-delay:${0.3 + i * 0.4}s">★</span>`).join('')}</div>
+      <p id="results">Χρόνος ${fmt(r.time)} (στόχος ${fmt(r.targetTime)})${rec.newBestTime ? ' <em>Νέο ρεκόρ!</em>' : ''}<br>
+        Νομίσματα ${r.collected}/${r.total} · Μπόνους +${r.bonus}<br>
+        Κέρδισες <em>● ${rec.earned}</em> · Σύνολο ● ${total}</p>
+      <div class="row">${btn('again', 'Ξανά')}${btn('levels', 'Πίστες')}${btn('next', 'Επόμενη', { disabled: !hasNext })}</div></div>`,
+    first: ({ hasNext }) => (hasNext ? 'next' : 'again'),
+  },
+
+  lost: {
+    back: 'levels', keys: { KeyC: 'checkpoint' },
+    html: (_, { hasCheckpoint }) => `<div class="panel menu" id="lost"><h1>Έχασες!</h1><div class="row">
+      ${btn('again', 'Ξανά <small>(Enter)</small>')}${hasCheckpoint ? btn('checkpoint', 'Από τη σημαία <small>(C)</small>') : ''}${btn('levels', 'Πίστες')}</div></div>`,
+  },
+
+  settings: {
+    back: 'closeSettings',
+    html: ({ save, confirm }) => {
+      const s = save.settings;
+      const rows = VOLUMES.map(([key, label]) => `<div class="setting"><span>${label}</span>
+        ${btn('vol', '−', { arg: `${key}:-1`, cls: 'step' })}<span class="bar">${Array.from({ length: 10 }, (_, i) => `<i${i < Math.round(s[key] * 10) ? ' class="on"' : ''}></i>`).join('')}</span>
+        ${btn('vol', '+', { arg: `${key}:1`, cls: 'step' })}<span class="pct">${pct(s[key])}</span></div>`).join('');
+      const danger = confirm
+        ? `<span class="ask">Σίγουρα;</span> ${btn('wipe', 'Ναι, διαγραφή')}${btn('wipeNo', 'Όχι')}`
+        : btn('wipeAsk', 'Διαγραφή προόδου');
+      return `<div class="panel menu"><h2>Ρυθμίσεις</h2>${rows}
+        <div class="setting"><span>Σίγαση</span>${btn('mute', s.muted ? 'Ναι' : 'Όχι')}</div>
+        <div class="row">${danger}</div><div class="row">${btn('closeSettings', 'Πίσω')}</div></div>`;
+    },
+  },
+};
+
+export class Menus {
+  constructor(root, save, onAction) {
+    this.root = root;
+    this.save = save;
+    this.onAction = onAction;
+    this.name = null;
+    this.data = {};
+    root.addEventListener('click', e => {
+      const b = e.target.closest('[data-act]');
+      if (b && !b.disabled) this.onAction(b.dataset.act, b.dataset.arg);
+    });
+    root.addEventListener('mouseover', e => {
+      const b = e.target.closest('[data-act]');
+      if (b && !b.disabled) this.setFocus(b);
+    });
+  }
+
+  get visible() { return this.name !== null; }
+
+  show(name, data = {}) {
+    this.name = name;
+    this.data = { confirm: false, ...data };
+    this.render();
+    const first = SCREENS[name].first?.(this.data);
+    this.setFocus((first && this.root.querySelector(`[data-act="${first}"]`)) || this.items()[0]);
+  }
+
+  hide() {
+    this.name = null;
+    this.root.replaceChildren();
+  }
+
+  // Redraw the current screen (after a setting changed), keeping the focused button.
+  refresh(changes = {}, focusAct) {
+    if (!this.name) return;
+    const f = this.focused();
+    const key = f && [f.dataset.act, f.dataset.arg];
+    Object.assign(this.data, changes);
+    this.render();
+    const same = key && [...this.root.querySelectorAll('[data-act]')].find(b => !b.disabled && b.dataset.act === key[0] && b.dataset.arg === key[1]);
+    this.setFocus((focusAct && this.root.querySelector(`[data-act="${focusAct}"]`)) || same || this.items()[0]);
+  }
+
+  render() {
+    const wallet = WALLET.has(this.name) ? `<div id="wallet">● ${this.save.coins}</div>` : '';
+    this.root.innerHTML = wallet + SCREENS[this.name].html({ save: this.save, confirm: this.data.confirm }, this.data);
+  }
+
+  items() { return [...this.root.querySelectorAll('[data-act]:not(:disabled)')]; }
+  focused() { return this.root.querySelector('.focus'); }
+
+  setFocus(el) {
+    this.focused()?.classList.remove('focus');
+    if (!el) return;
+    el.classList.add('focus');
+    const hint = this.root.querySelector('.hint');
+    if (hint) hint.textContent = el.dataset.hint || '\u00a0';
+  }
+
+  // Nearest enabled button in the pressed direction.
+  move(dx, dy) {
+    const cur = this.focused();
+    const items = this.items();
+    if (!cur) return this.setFocus(items[0]);
+    const c = centre(cur);
+    let best = null, bestScore = Infinity;
+    for (const el of items) {
+      if (el === cur) continue;
+      const p = centre(el), mx = (p.x - c.x) * dx, my = (p.y - c.y) * dy;
+      const along = dx ? mx : my, across = dx ? Math.abs(p.y - c.y) : Math.abs(p.x - c.x);
+      if (along <= 1) continue;
+      const score = along + across * 3;
+      if (score < bestScore) { best = el; bestScore = score; }
+    }
+    if (best) this.setFocus(best);
+  }
+
+  // Returns true when the key was used.
+  key(code) {
+    if (!this.name) return false;
+    const screen = SCREENS[this.name];
+    if (ARROWS[code]) this.move(...ARROWS[code]);
+    else if (code === 'Enter' || code === 'Space') { this.focused()?.click(); }
+    else if (code === 'Escape' && screen.back) this.onAction(screen.back, '');
+    else if (screen.keys?.[code]) {
+      const b = this.root.querySelector(`[data-act="${screen.keys[code]}"]`);
+      if (b?.disabled) return true;
+      this.onAction(screen.keys[code], '');
+    } else return false;
+    return true;
+  }
+}
+
+function centre(el) {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}

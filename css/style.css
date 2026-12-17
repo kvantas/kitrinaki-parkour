@@ -57,13 +57,6 @@ body { display: flex; align-items: center; justify-content: center; }
 #popups div { animation: rise 2.2s ease-out forwards; }
 @keyframes rise { from { opacity: 1; transform: translateY(8px); } to { opacity: 0; transform: translateY(-14px); } }
 
-#stars { font-size: 2.5em; color: #ffd21f; text-shadow: 3px 3px 0 #000; letter-spacing: 6px; }
-#stars .off { color: #5a4a6a; }
-#results { margin: 0.4em 0 0.9em; line-height: 1.5; font-size: 1em; }
-
-.panel button + button { margin-left: 0.6em; }
-.panel button:disabled { opacity: 0.4; cursor: default; }
-
 /* Pixel-styled panels: stepped double border, dither background, hard shadow. */
 .panel {
   position: absolute;
@@ -115,6 +108,7 @@ body { display: flex; align-items: center; justify-content: center; }
 }
 
 .panel button:hover:not(:disabled) { background: #fff0a0; }
+.panel button:disabled { opacity: 0.4; cursor: default; }
 .panel button:active {
   transform: translate(0.15em, 0.15em);
   box-shadow: inset 0.15em 0.15em 0 #c4a43a, 0 0 0 0.12em #000, 0.15em 0.15em 0 0.12em #000;
@@ -139,3 +133,91 @@ body { display: flex; align-items: center; justify-content: center; }
   cursor: pointer;
 }
 #sound:hover { opacity: 1; }
+
+/* ---- Menus (all sizes in em, so they scale with the stage font-size) ---- */
+
+#menu { position: absolute; inset: 0; pointer-events: none; }
+#menu > * { pointer-events: auto; }
+
+/* Menu screens hide the in-game HUD; the pause button and sound toggle only exist while playing. */
+#stage[data-mode="title"] :is(#hud, #help, #pause, #sound),
+#stage[data-mode="worlds"] :is(#hud, #help, #pause, #sound),
+#stage[data-mode="levels"] :is(#hud, #help, #pause, #sound),
+#stage[data-mode="settings"] :is(#hud, #help, #pause, #sound) { display: none; }
+#stage[data-mode="paused"] :is(#help, #pause), #stage[data-mode="lost"] #pause, #stage[data-mode="results"] #pause { display: none; }
+
+#pause {
+  position: absolute;
+  right: 0.7em;
+  top: 1.7em;
+  padding: 0 0.4em;
+  font: inherit;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.35);
+  border: 2px solid #000;
+  opacity: 0.75;
+  cursor: pointer;
+}
+#pause:hover { opacity: 1; }
+
+#wallet {
+  position: absolute;
+  top: 0.4em;
+  right: 0.7em;
+  color: #ffd21f;
+  font-weight: bold;
+  text-shadow: 2px 2px 0 #000;
+}
+
+.menu { padding: 0.8em 1.4em; }
+.menu h1 { font-size: 1.8em; }
+.menu h2 { margin: 0 0 0.5em; font-size: 1.3em; color: #ffd21f; text-shadow: 0.08em 0.08em 0 #000; }
+.menu .logo { font-size: 3em; margin-bottom: 0.1em; }
+.menu .sub { margin: 0 0 0.9em; opacity: 0.85; }
+.menu button { font-size: 1.05em; }
+.menu em { color: #ffd21f; font-style: normal; font-weight: bold; }
+
+.row, .col { display: flex; justify-content: center; align-items: center; gap: 0.6em; flex-wrap: wrap; margin-top: 0.6em; }
+.col { flex-direction: column; margin-top: 0; gap: 0.5em; }
+.col button { min-width: 10em; }
+
+.menu button.focus {
+  background: #fff7c0;
+  outline: 0.18em solid #fff;
+  outline-offset: 0.12em;
+  animation: blink 0.8s steps(2) infinite;
+}
+@keyframes blink { 50% { outline-color: #ff6a3d; } }
+
+.grid { display: grid; gap: 0.6em; justify-content: center; }
+.cards { grid-template-columns: repeat(3, 8em); }
+.lvls { grid-template-columns: repeat(auto-fill, 5.6em); max-width: 28em; }
+.menu button.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15em;
+  padding: 0.4em 0.3em;
+  font-size: 0.9em;
+}
+.card .swatch { display: block; width: 100%; height: 2.4em; box-shadow: 0 0 0 0.1em #000; }
+.card span { font-size: 0.85em; }
+.lvl b { font-size: 1.6em; }
+.lvl .st { color: #b8470f; letter-spacing: 0.05em; }
+.hint { margin: 0.5em 0 0; min-height: 1.2em; color: #ffd21f; }
+
+.setting { display: flex; align-items: center; gap: 0.5em; margin: 0.4em 0; }
+.setting > span:first-child { flex: 1; text-align: left; min-width: 7em; }
+.menu button.step { padding: 0.1em 0.6em; }
+.bar { display: flex; gap: 0.15em; }
+.bar i { width: 0.7em; height: 1.1em; background: #5a4a6a; box-shadow: 0 0 0 0.08em #000; }
+.bar i.on { background: #ffd21f; }
+.pct { width: 2.8em; text-align: right; }
+.ask { color: #ff9a8a; font-weight: bold; }
+
+#stars { font-size: 2.2em; color: #ffd21f; text-shadow: 0.07em 0.07em 0 #000; line-height: 1.2; }
+#stars span { display: inline-block; margin: 0 0.1em; }
+#stars .off { color: #5a4a6a; }
+#stars .on { animation: pop 0.4s ease-out both; }
+@keyframes pop { 0% { transform: scale(0) rotate(-40deg); opacity: 0; } 70% { transform: scale(1.5) rotate(8deg); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+#results { margin: 0.2em 0 0.4em; line-height: 1.5; }

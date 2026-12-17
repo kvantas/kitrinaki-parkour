@@ -5,22 +5,11 @@ import { Sfx, landParams } from './sfx.js';
 import { Engine } from './engine.js';
 import { Music } from './music.js';
 
-const KEY = 'kitrinaki.audio';
-const DEFAULTS = { muted: false, master: 0.8, music: 0.6, sfx: 0.9 };
-
-// Step 6 moves this into the real save.
-const storage = {
-  load() {
-    try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { return { ...DEFAULTS }; }
-  },
-  save(s) {
-    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage unavailable */ }
-  },
-};
-
 export class GameAudio {
-  constructor() {
-    this.settings = storage.load();
+  // settings: the save's settings object (shared); onSave is called after every change.
+  constructor(settings, onSave = () => {}) {
+    this.settings = settings;
+    this.onSave = onSave;
     this.ctx = null;
     this.world = null;
     this.prevState = null;
@@ -73,7 +62,7 @@ export class GameAudio {
 
   set(changes) {
     Object.assign(this.settings, changes);
-    storage.save(this.settings);
+    this.onSave();
     this.apply();
     this.onChange();
   }
