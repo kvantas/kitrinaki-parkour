@@ -1,21 +1,39 @@
 // Follows a body smoothly and looks ahead in the direction of travel.
+// Inside a 360° loop the view is held at the loop centre instead, so the
+// ground stays on screen at the top and the look-ahead does not flip with vx.
+
+const LOOP_MARGIN = 2; // m before/after the loop where the hold starts/ends
+
+// The loop whose x-range (plus margin) contains x, or null.
+export function loopAt(loops, x) {
+  return loops?.find(l => Math.abs(x - l.x) < l.r + LOOP_MARGIN) ?? null;
+}
+
 export class Camera {
   constructor(x = 0, y = 0) {
     this.x = x; this.y = y;
     this.lead = 0;
     this.minY = -Infinity;
+    this.hold = 0;     // 0..1, how much the loop centre replaces the chassis as target
+    this.loop = null;  // loop being held (kept while easing out)
   }
 
   snapTo(body) {
-    this.x = body.x; this.y = body.y + 1.5; this.lead = 0;
+    this.x = body.x; this.y = body.y + 1.5; this.lead = 0; this.hold = 0; this.loop = null;
   }
 
-  update(dt, body) {
+  update(dt, body, loops) {
     const ease = k => 1 - Math.exp(-k * dt);
-    const targetLead = Math.max(-4, Math.min(7, body.vx * 0.45));
+    const inside = loopAt(loops, body.x);
+    if (inside) this.loop = inside;
+    this.hold += ((inside ? 1 : 0) - this.hold) * ease(5);
+    if (!inside && this.hold < 0.01) { this.hold = 0; this.loop = null; }
+
+    const targetLead = Math.max(-4, Math.min(7, body.vx * 0.45)) * (1 - this.hold);
     this.lead += (targetLead - this.lead) * ease(2);
     this.x += (body.x + this.lead - this.x) * ease(6);
-    const ty = Math.max(this.minY, body.y + 1.5);
-    this.y += (ty - this.y) * ease(4);
+    const follow = body.y + 1.5;
+    const target = this.loop ? follow + (this.loop.y - follow) * this.hold : follow;
+    this.y += (Math.max(this.minY, target) - this.y) * ease(4);
   }
 }

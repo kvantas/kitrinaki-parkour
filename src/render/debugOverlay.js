@@ -1,0 +1,28 @@
+// F3 overlay: physics shape outlines and contact points of the moving bodies.
+
+export function drawDebug(ctx, run, view, alpha) {
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#00ff66';
+  for (const b of run.world.bodies) {
+    if (b.type === 'static') continue;
+    const x = (b.prevX ?? b.x) + (b.x - (b.prevX ?? b.x)) * alpha, y = (b.prevY ?? b.y) + (b.y - (b.prevY ?? b.y)) * alpha;
+    const a = (b.prevAngle ?? b.angle) + (b.angle - (b.prevAngle ?? b.angle)) * alpha;
+    const c = Math.cos(a), s = Math.sin(a);
+    for (const shape of b.shapes) {
+      ctx.beginPath();
+      if (shape.type === 'polygon') {
+        shape.verts.forEach((v, i) => {
+          const px = view.sx(x + c * v.x - s * v.y) + 0.5, py = view.sy(y + s * v.x + c * v.y) + 0.5;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+      } else if (shape.type === 'circle') {
+        ctx.arc(view.sx(x) + 0.5, view.sy(y) + 0.5, shape.radius * 16, 0, Math.PI * 2);
+      }
+      ctx.strokeStyle = shape.isSensor ? '#ff44ff' : '#00ff66';
+      ctx.stroke();
+    }
+  }
+  ctx.fillStyle = '#ff2020';
+  for (const c of run.world.contacts) for (const p of c.points) ctx.fillRect(view.sx(p.x) - 1, view.sy(p.y) - 1, 3, 3);
+}

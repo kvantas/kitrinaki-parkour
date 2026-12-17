@@ -1,6 +1,11 @@
 // One attempt at a level: physics world, terrain, car, camera and the
 // drive → explode → lost / finish flow. Rendering and UI only read from it.
 //
+// `run.events` collects what happened for rendering/audio, drained by the caller:
+//   { type: 'coin', x, y } · { type: 'flag', x, y } · { type: 'trick', x, y, label, coins }
+//   { type: 'land', x, y, speed }   (wheels down after ≥ 0.3 s in the air; speed = m/s down)
+//   { type: 'explode', x, y } · { type: 'finish', x, y }
+//
 // Restarting from a checkpoint = a new Run with the options saved in
 // `run.checkpoint`: { startX, time, collected: [coin indices], bonus }.
 
@@ -16,6 +21,7 @@ const LOST_DELAY = 1.5;     // s between the explosion and the "Έχασες!" p
 const RESULT_DELAY = 1.2;   // s between crossing the line and the "Τερματισμός!" panel
 const PICKUP_RADIUS = 1.0;  // m from chassis centre or a wheel centre
 const POPUP_LIFE = 2.2;     // s
+const LAND_MIN_AIR = 0.3;   // s in the air before a touchdown counts as a landing
 
 // 0 stars = not finished; +1 finished, +1 every coin, +1 within the target time.
 export function starsFor({ finished, collected, total, time, targetTime }) {
@@ -43,8 +49,9 @@ export class Run {
     this.time = opts.time ?? 0;
     this.lostTimer = 0;
     this.endTimer = 0;
-    this.particles = [];
-    this.flash = 0;
+    this.events = [];
+    this.airTime = 0;
+    this.airVy = 0;
 
     this.finishX = trackDef.finishX ?? this.terrain.endX - 12;
     this.targetTime = trackDef.targetTime ?? Infinity;
@@ -93,8 +100,8 @@ export class Run {
     this.car.update(dt);
     this.world.step(dt);
     if (this.state === 'playing') this.updateProgress(dt);
-    this.camera.update(dt, this.car.chassis);
-    this.updateParticles(dt);
+    // After an explosion the view stays on the blast, not on the flying wreck.
+    this.camera.update(dt, this.blast ?? this.car.chassis, this.terrain.loops);
     for (const p of this.popups) p.age += dt;
     this.popups = this.popups.filter(p => p.age < POPUP_LIFE);
   }
@@ -123,17 +130,22 @@ export class Run {
 
     const spots = [c, ...car.wheels.map(w => w.body)];
     for (const coin of this.coins) {
-      if (!coin.got && spots.some(b => Math.hypot(b.x - coin.x, b.y - coin.y) < PICKUP_RADIUS)) coin.got = true;
+      if (coin.got || !spots.some(b => Math.hypot(b.x - coin.x, b.y - coin.y) < PICKUP_RADIUS)) continue;
+      coin.got = true;
+      this.events.push({ type: 'coin', x: coin.x, y: coin.y });
     }
 
     for (const f of this.flags) {
       if (f.reached || c.x < f.x) continue;
       f.reached = true;
+      this.events.push({ type: 'flag', x: f.x, y: groundAt(this.terrain, f.x).y });
       this.checkpoint = {
         startX: f.x, time: this.time, bonus: this.bonus,
         collected: this.coins.flatMap((k, i) => (k.got ? [i] : [])),
       };
     }
+
+    this.trackAir(dt);
 
     const events = this.tricks.update(dt, {
       airborne: car.airborne, angle: c.angle, wheels: car.wheelsOnGround,
@@ -142,42 +154,37 @@ export class Run {
     for (const e of events) {
       this.bonus += e.coins;
       this.popups.push({ text: e.label, coins: e.coins, age: 0 });
+      this.events.push({ type: 'trick', x: c.x, y: c.y, label: e.label, coins: e.coins });
     }
 
     if (c.x >= this.finishX) {
       this.state = 'finished';
+      this.events.push({ type: 'finish', x: this.finishX, y: groundAt(this.terrain, this.finishX).y });
       this.endTimer = 0;
       car.input.gas = false; car.input.brake = false; car.input.handbrake = true;
     }
+  }
+
+  // Emits 'land' when the wheels touch down after a real jump.
+  trackAir(dt) {
+    const c = this.car.chassis;
+    if (this.car.airborne) {
+      this.airTime += dt;
+      this.airVy = c.vy;
+      return;
+    }
+    if (this.airTime >= LAND_MIN_AIR) this.events.push({ type: 'land', x: c.x, y: c.y, speed: Math.max(0, -this.airVy) });
+    this.airTime = 0;
   }
 
   onExplode() {
     if (this.state !== 'playing') return; // crashing after the finish line is harmless
     this.state = 'exploding';
     this.lostTimer = 0;
-    this.flash = 1;
     this.tricks.reset();
     const c = this.car.chassis;
-    const colors = ['#fff4b0', '#ffb030', '#ff6020', '#c03010', '#555', '#888'];
-    for (let i = 0; i < 60; i++) {
-      const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 9;
-      this.particles.push({
-        x: c.x, y: c.y, vx: Math.cos(a) * s + c.vx * 0.3, vy: Math.sin(a) * s + 3,
-        life: 0.6 + Math.random() * 1.2, age: 0, size: 1 + Math.floor(Math.random() * 3),
-        color: colors[Math.floor(Math.random() * colors.length)],
-      });
-    }
-  }
-
-  updateParticles(dt) {
-    this.flash = Math.max(0, this.flash - dt * 3);
-    for (const p of this.particles) {
-      p.age += dt;
-      p.vy -= 9.81 * 0.6 * dt;
-      p.vx *= 0.99; p.vy *= 0.99;
-      p.x += p.vx * dt; p.y += p.vy * dt;
-    }
-    this.particles = this.particles.filter(p => p.age < p.life);
+    this.blast = { x: c.x, y: c.y, vx: 0 };
+    this.events.push({ type: 'explode', x: c.x, y: c.y, vx: c.vx, vy: c.vy });
   }
 
   get resultsReady() { return this.state === 'finished' && this.endTimer >= RESULT_DELAY; }

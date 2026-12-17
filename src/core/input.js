@@ -8,7 +8,7 @@ export class Input {
     this.down = new Set();
     this.queue = [];
     target.addEventListener('keydown', e => {
-      if (GAS.has(e.code) || BRAKE.has(e.code) || e.code === 'Space') e.preventDefault();
+      if (GAS.has(e.code) || BRAKE.has(e.code) || e.code === 'Space' || e.code === 'F3') e.preventDefault();
       if (!e.repeat) this.queue.push(e.code);
       this.down.add(e.code);
     });

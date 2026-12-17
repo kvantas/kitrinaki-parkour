@@ -1,0 +1,207 @@
+// Cosmetic effects driven by Run events: particles, explosion, confetti, shake.
+// Purely visual, so it may use Math.random; nothing here touches the physics.
+
+import { groundAt } from '../game/terrain.js';
+import { paletteFor } from './palettes.js';
+import { Shake } from './shake.js';
+
+const MAX_PARTICLES = 400;
+const SCRAPE_TRAUMA = 0.32;   // shake while the chassis scrapes along the ground
+const FIRE = ['#fff4b0', '#ffc030', '#ff6020', '#a02010', '#402018'];
+const CONFETTI = ['#ff4a4a', '#ffd21f', '#3ad04a', '#4aa8f0', '#ffffff', '#c04af0'];
+
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// 3×5 digits and '+', row by row.
+const GLYPHS = {
+  '+': '000010111010000', 0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111',
+  4: '101101111001001', 5: '111100111001111', 6: '111100111101111', 7: '111001001001001', 8: '111101111101111', 9: '111101111001111',
+};
+
+export function drawText(ctx, str, x, y, color) {
+  for (const [dx, dy, col] of [[1, 1, '#000'], [0, 0, color]]) {
+    ctx.fillStyle = col;
+    [...str].forEach((ch, i) => {
+      const g = GLYPHS[ch];
+      for (let k = 0; k < 15; k++) if (g[k] === '1') ctx.fillRect(x + i * 4 + (k % 3) + dx, y + Math.floor(k / 3) + dy, 1, 1);
+    });
+  }
+}
+
+export class Fx {
+  constructor() {
+    this.parts = [];
+    this.shake = new Shake();
+    this.t = 0;
+    this.flash = 0;
+    this.debug = false;   // F3 overlay
+    this.pal = null;
+    this.dust = [0, 0];   // fractional spawn counters per wheel
+    this.sparks = 0;
+  }
+
+  reset() {
+    this.parts.length = 0;
+    this.shake.trauma = 0;
+    this.flash = 0;
+  }
+
+  add(p) {
+    if (this.parts.length >= MAX_PARTICLES) return;
+    this.parts.push({ vx: 0, vy: 0, g: 0, drag: 0, age: 0, life: 1, size: 1, grow: 0, fade: false, layer: 1, kind: 'rect', ...p });
+  }
+
+  // Consume Run events (the caller empties the array afterwards).
+  handle(events, run) {
+    this.pal = paletteFor(run.trackDef);
+    for (const e of events) {
+      if (e.type === 'coin') this.coin(e);
+      else if (e.type === 'flag') this.sparkle(e.x, e.y + 3, 12, ['#7dff8a', '#ffffff'], 5);
+      else if (e.type === 'trick') this.sparkle(e.x, e.y, 14, ['#ffe860', '#ffffff', '#ff9a30'], 6);
+      else if (e.type === 'land') this.land(e, run);
+      else if (e.type === 'explode') this.explode(e, run);
+      else if (e.type === 'finish') this.confetti(e);
+    }
+  }
+
+  sparkle(x, y, n, colors, speed) {
+    for (let i = 0; i < n; i++) {
+      const a = rnd(0, Math.PI * 2), s = rnd(0.4, 1) * speed;
+      this.add({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 8, life: rnd(0.3, 0.6), size: Math.random() < 0.3 ? 2 : 1, color: pick(colors), fade: true });
+    }
+  }
+
+  coin(e) {
+    this.sparkle(e.x, e.y, 8, ['#ffe860', '#fff8c0', '#ffffff'], 4);
+    this.add({ kind: 'text', text: '+1', x: e.x - 0.4, y: e.y + 0.3, vy: 2.5, drag: 1.5, life: 0.8, color: '#ffd21f', fade: true });
+  }
+
+  land(e, run) {
+    const n = clamp(Math.round(e.speed * 1.6), 3, 28);
+    for (const w of run.car.wheels) for (let i = 0; i < n / 2; i++) this.dustPuff(w.body.x, w.body.y - w.radius + 0.1, rnd(-1, 1) * (2 + e.speed * 0.35), rnd(0.3, 1.3));
+    if (e.speed > 6) this.shake.add(clamp((e.speed - 6) / 16, 0, 0.5));
+  }
+
+  dustPuff(x, y, vx, vy) {
+    this.add({ x, y, vx, vy, g: -1.2, drag: 2, life: rnd(0.35, 0.8), size: Math.random() < 0.5 ? 2 : 3, grow: 5, color: this.pal.dust, fade: true, layer: 0 });
+  }
+
+  explode(e, run) {
+    this.flash = 1;
+    this.shake.add(0.95);
+    this.add({ kind: 'fire', x: e.x, y: e.y, life: 0.55, size: 3, grow: 42 });
+    for (let i = 0; i < 10; i++) {
+      const a = rnd(0, Math.PI * 2), s = rnd(1, 6);
+      this.add({ kind: 'fire', x: e.x, y: e.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s + 1, drag: 1.5, life: rnd(0.3, 0.6), size: rnd(2, 4), grow: rnd(10, 26) });
+    }
+    for (let i = 0; i < 14; i++) {
+      this.add({ x: e.x + rnd(-0.6, 0.6), y: e.y + rnd(-0.3, 0.6), vx: rnd(-1.5, 1.5) + e.vx * 0.1, vy: rnd(1, 3), g: -1, drag: 0.6,
+        life: rnd(1, 2.2), size: 3, grow: rnd(6, 14), color: pick(['#444', '#666', '#888']), fade: true, layer: 0 });
+    }
+    const colors = [run.car.spec.color, run.car.spec.color, '#3a3a42', '#5a5a62', '#c04010'];
+    for (let i = 0; i < 28; i++) {
+      const a = rnd(0.2, Math.PI - 0.2), s = rnd(3, 11);
+      this.add({ kind: 'debris', x: e.x, y: e.y, vx: Math.cos(a) * s * rnd(-1.2, 1.2) + e.vx * 0.3, vy: Math.sin(a) * s, g: 16,
+        life: rnd(2, 3.5), size: 2 + Math.floor(Math.random() * 3), h: 1 + Math.floor(Math.random() * 3), color: pick(colors),
+        angle: rnd(0, 6), spin: rnd(-14, 14), bounces: 0 });
+    }
+  }
+
+  confetti(e) {
+    for (let i = 0; i < 90; i++) {
+      this.add({ kind: 'confetti', x: e.x + rnd(-2, 2), y: e.y + 5.5, vx: rnd(-5, 5), vy: rnd(2, 9), g: 7, drag: 0.8, life: rnd(2, 3.2),
+        color: pick(CONFETTI), phase: rnd(0, 6) });
+    }
+  }
+
+  update(dt, run) {
+    this.t += dt;
+    this.shake.update(dt);
+    this.flash = Math.max(0, this.flash - dt * 3);
+    this.pal = paletteFor(run.trackDef);
+    if (run.state === 'playing') this.emit(dt, run);
+
+    for (const p of this.parts) {
+      p.age += dt;
+      p.vy -= p.g * dt;
+      if (p.drag) { const k = Math.max(0, 1 - p.drag * dt); p.vx *= k; p.vy *= k; }
+      if (p.kind === 'confetti') p.vx += Math.sin(p.age * 8 + p.phase) * 6 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.kind === 'debris') this.bounceDebris(p, dt, run);
+    }
+    this.parts = this.parts.filter(p => p.age < p.life);
+  }
+
+  // Debris bounces once off the ground, then slides to a stop.
+  bounceDebris(p, dt, run) {
+    p.angle += p.spin * dt;
+    const gy = groundAt(run.terrain, p.x).y;
+    if (gy === -Infinity || p.y >= gy + 0.05) return;
+    p.y = gy + 0.05;
+    if (p.bounces++ === 0) { p.vy = Math.abs(p.vy) * 0.4; p.vx *= 0.6; p.spin *= 0.5; }
+    else { p.vy = 0; p.vx *= 0.8; p.spin = 0; }
+  }
+
+  // Dust from the driven wheels and sparks when the chassis scrapes.
+  emit(dt, run) {
+    const car = run.car, fwd = car.forwardSpeed, speed = Math.abs(fwd);
+    const pushing = car.input.gas || car.input.brake;
+    const dir = Math.abs(fwd) > 1 ? Math.sign(fwd) : 1;
+    car.wheels.forEach((w, i) => {
+      const rate = w.drive && w.body.contacts.length && (pushing || speed > 4) ? (pushing ? 26 : 0) + Math.min(speed, 18) * 1.2 : 0;
+      this.dust[i] += rate * dt;
+      for (; this.dust[i] >= 1; this.dust[i]--) {
+        this.dustPuff(w.body.x - dir * 0.5, w.body.y - w.radius + 0.08, -dir * rnd(0.5, 2.5), rnd(0.5, 1.5));
+      }
+    });
+
+    const c = car.chassis;
+    const contact = c.contacts[0]?.points[0];
+    if (contact && Math.hypot(c.vx, c.vy) > 3) {
+      this.sparks += 70 * dt;
+      for (; this.sparks >= 1; this.sparks--) {
+        this.add({ x: contact.x, y: contact.y, vx: Math.sign(c.vx || 1) * rnd(-1, 4) , vy: rnd(1, 4), g: 14, life: rnd(0.15, 0.4),
+          color: pick(['#fff4b0', '#ffc030', '#ff8020']) });
+      }
+      if (this.shake.trauma < SCRAPE_TRAUMA) this.shake.add(dt * 2);
+    }
+  }
+
+  // layer 0 is drawn behind the car (smoke, dust), layer 1 in front.
+  draw(ctx, view, layer) {
+    for (const p of this.parts) {
+      if (p.layer !== layer) continue;
+      const x = view.sx(p.x), y = view.sy(p.y), f = p.age / p.life;
+      ctx.globalAlpha = p.fade ? Math.ceil((1 - f) * 4) / 4 : 1;
+      ctx.fillStyle = p.color;
+      if (p.kind === 'rect') {
+        const s = Math.round(p.size + p.grow * p.age);
+        ctx.fillRect(x - (s >> 1), y - (s >> 1), s, s);
+      } else if (p.kind === 'fire') {
+        ctx.fillStyle = FIRE[Math.min(4, Math.floor(f * 5))];
+        blockyDisc(ctx, x, y, Math.round(p.size + p.grow * p.age));
+      } else if (p.kind === 'debris') {
+        const swap = Math.floor(p.angle / (Math.PI / 3)) % 2 !== 0;
+        const w = swap ? p.h : p.size, h = swap ? p.size : p.h;
+        ctx.fillRect(x - (w >> 1), y - (h >> 1), w, h);
+      } else if (p.kind === 'confetti') {
+        const flip = Math.floor(p.age * 7 + p.phase) % 2 === 0;
+        ctx.globalAlpha = f > 0.8 ? 0.5 : 1;
+        ctx.fillRect(x, y, flip ? 2 : 3, flip ? 3 : 2);
+      } else if (p.kind === 'text') {
+        drawText(ctx, p.text, x, y, p.color);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+// Filled circle made of 2 px cells.
+function blockyDisc(ctx, cx, cy, r) {
+  for (let dy = -r; dy <= r; dy += 2) {
+    const hw = Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy)) / 2) * 2;
+    ctx.fillRect(cx - hw, cy + dy, 2 * hw + 2, 2);
+  }
+}

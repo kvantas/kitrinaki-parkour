@@ -2,7 +2,9 @@
 
 import { Input } from './core/input.js';
 import { Run, STEP } from './game/run.js';
-import { render } from './render/debug.js';
+import { render } from './render/renderer.js';
+import { Fx } from './render/fx.js';
+import { groundAt } from './game/terrain.js';
 import { CARS } from './cars/specs.js';
 import { LEVELS, LEVEL_LIST, nextLevelId } from './levels/index.js';
 
@@ -13,15 +15,18 @@ const $ = id => document.getElementById(id);
 const speedEl = $('speed'), timeEl = $('time'), coinsEl = $('coins'), popupsEl = $('popups');
 const lostEl = $('lost'), finishedEl = $('finished'), checkpointBtn = $('checkpoint'), nextBtn = $('next');
 const input = new Input();
+const fx = new Fx();
 
 // Until the menus of step 6 exist: ?level=1-2 in the URL, keys 1/2/3.
 let levelId = new URLSearchParams(location.search).get('level');
 if (!LEVELS[levelId]) levelId = LEVEL_LIST[0].id;
 
-let run, resultsShown = false;
+let run, resultsShown = false, timeScale = 1;
 function start(opts) {
   run = new Run(LEVELS[levelId], CARS.kitrinaki, opts);
   resultsShown = false;
+  fx.reset();
+  timeScale = 1;
   lostEl.classList.add('hidden');
   finishedEl.classList.add('hidden');
   popupsEl.replaceChildren();
@@ -67,15 +72,29 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
+// Slow motion while falling from a big jump (set enabled to false to turn it off).
+const SLOWMO = { enabled: true, scale: 0.55, minHeight: 4, easeIn: 6, easeOut: 20 }; // heights in m, ease rates per s
+
+function slowMoTarget() {
+  if (!SLOWMO.enabled || run.state !== 'playing') return 1;
+  const c = run.car.chassis;
+  const high = c.y - groundAt(run.terrain, c.x).y > SLOWMO.minHeight; // also true over a pit
+  return run.car.airborne && c.vy < 0 && high ? SLOWMO.scale : 1;
+}
+
 const MAX_STEPS = 6;
 let acc = 0, last = performance.now();
 
 function frame(now) {
-  acc += Math.min(0.1, (now - last) / 1000);
+  const realDt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  const target = slowMoTarget();
+  timeScale += (target - timeScale) * (1 - Math.exp(-(target < timeScale ? SLOWMO.easeIn : SLOWMO.easeOut) * realDt));
+  acc += realDt * timeScale;
 
   for (const code of input.pressed()) {
-    if (code === 'KeyR') restart();
+    if (code === 'F3') fx.debug = !fx.debug;
+    else if (code === 'KeyR') restart();
     else if (run.state === 'lost' && (code === 'Enter' || code === 'Space')) restart();
     else if (run.state === 'lost' && code === 'KeyC') fromFlag();
     else if (run.resultsReady && (code === 'KeyN' || code === 'Enter')) nextLevel();
@@ -87,7 +106,10 @@ function frame(now) {
   while (acc >= STEP && steps < MAX_STEPS) { run.fixedUpdate(STEP); acc -= STEP; steps++; }
   if (steps === MAX_STEPS) acc = 0; // too slow: drop time rather than spiral
 
-  render(ctx, run, acc / STEP);
+  fx.handle(run.events, run);
+  run.events.length = 0;
+  fx.update(realDt * timeScale, run);
+  render(ctx, run, acc / STEP, fx);
   speedEl.textContent = `${Math.round(Math.abs(run.car.forwardSpeed) * 3.6)} km/h`;
   timeEl.textContent = fmt(run.time);
   coinsEl.textContent = `● ${run.coinsCollected}/${run.coins.length}` + (run.bonus ? ` +${run.bonus}` : '');

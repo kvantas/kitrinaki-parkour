@@ -64,6 +64,7 @@ body { display: flex; align-items: center; justify-content: center; }
 .panel button + button { margin-left: 0.6em; }
 .panel button:disabled { opacity: 0.4; cursor: default; }
 
+/* Pixel-styled panels: stepped double border, dither background, hard shadow. */
 .panel {
   position: absolute;
   left: 50%;
@@ -71,26 +72,53 @@ body { display: flex; align-items: center; justify-content: center; }
   transform: translate(-50%, -50%);
   padding: 1em 2em;
   white-space: nowrap;
-  background: #2b1d3a;
-  border: 4px solid #f6e27a;
-  box-shadow: 6px 6px 0 #000;
   text-align: center;
+  background-color: #2b1d3a;
+  background-image:
+    linear-gradient(45deg, #33244a 25%, transparent 25%, transparent 75%, #33244a 75%),
+    linear-gradient(45deg, #33244a 25%, transparent 25%, transparent 75%, #33244a 75%);
+  background-size: 0.5em 0.5em;
+  background-position: 0 0, 0.25em 0.25em;
+  border: 0.3em solid #f6e27a;
+  box-shadow:
+    inset 0 0 0 0.2em #2b1d3a,
+    inset 0 0 0 0.35em #8a6a2a,
+    0 0 0 0.25em #000,
+    0.6em 0.6em 0 0.25em #000;
 }
 
-.panel h1 { margin: 0 0 0.4em; font-size: 2.2em; color: #ff6a3d; text-shadow: 3px 3px 0 #000; }
+.panel h1 {
+  margin: 0 0 0.4em;
+  font-size: 2.2em;
+  letter-spacing: 0.06em;
+  color: #ff6a3d;
+  text-shadow: 0.07em 0.07em 0 #000, 0 -0.07em 0 #ffb070;
+}
+
+#lost h1 { color: #ff4a3d; }
+#finished h1 { color: #7dff8a; text-shadow: 0.07em 0.07em 0 #000, 0 -0.07em 0 #d8ffd8; }
 
 .panel button {
   font: inherit;
   font-size: 1.2em;
+  font-weight: bold;
   padding: 0.35em 1.1em;
   color: #2b1d3a;
   background: #f6e27a;
   border: 0;
-  box-shadow: 4px 4px 0 #000;
+  box-shadow:
+    inset -0.15em -0.15em 0 #c4a43a,
+    inset 0.15em 0.15em 0 #fff3b0,
+    0 0 0 0.12em #000,
+    0.3em 0.3em 0 0.12em #000;
   cursor: pointer;
 }
 
-.panel button:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 #000; }
+.panel button:hover:not(:disabled) { background: #fff0a0; }
+.panel button:active {
+  transform: translate(0.15em, 0.15em);
+  box-shadow: inset 0.15em 0.15em 0 #c4a43a, 0 0 0 0.12em #000, 0.15em 0.15em 0 0.12em #000;
+}
 
 .panel small { font-size: 0.6em; opacity: 0.7; }
 
