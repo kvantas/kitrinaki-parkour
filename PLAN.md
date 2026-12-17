@@ -75,8 +75,16 @@ Forces each step: gravity `m·g`, suspension springs, motor torque, air drag
   to stop sinking. Tyre grip = `μ` (car stat × surface: asphalt 1.0, sand 0.7, snow 0.5, ice 0.15).
 - Friction at the contact point drives the car forward, so traction, wheel spin
   on ice and loss of grip on steep slopes all happen naturally.
-- **Head sensor**: a small circle on the cabin top; touching ground = crash.
-  Falling below the level's kill-height = crash.
+- **Roof sensor → explosion = level lost**: a sensor along the cabin roof. If the car
+  lands or falls **upside down** (roof touches the ground, or the chassis stays past
+  ~120° from upright while touching the ground for 0.3 s) the car **explodes** and the
+  level is lost. Falling below the level's kill-height (a pit) is also a loss.
+- **Explosion**: the 3 bodies are released from their joints and get an outward impulse
+  (the wheels fly off and the chassis is thrown up and spinning), with a pixel fireball,
+  smoke, debris, screen shake, a boom sound and a short slow-motion. About 1.5 s later
+  the "Έχασες!" (You lost) panel appears with **Ξανά** (Retry, also a single key or tap)
+  and **Μενού** (Menu). Coins collected in a lost run are **not** kept, which keeps the
+  stakes up; a checkpoint keeps the coins picked up before it.
 
 ### 2.4 World-specific physics
 - Gravity per world (Moon: 1.62 m/s², with a gameplay multiplier to keep it fun).
@@ -93,6 +101,8 @@ Forces each step: gravity `m·g`, suspension springs, motor torque, air drag
 5. Total energy never rises without motor input (restitution ≤ 1, no explosions).
 6. Throttle in the air rotates the chassis backwards (sign check of the reaction torque).
 7. Same inputs → same result (determinism, needed for ghosts and the daily challenge).
+8. A car dropped upside down onto flat ground triggers the explosion/lose event;
+   a car landing on its wheels after a hard jump does not.
 
 ---
 
@@ -105,11 +115,11 @@ Model column = who does the work (the main session reviews every step).
 | # | Step | Content | Model | Done when |
 |---|---|---|---|---|
 | 0 | Scaffold | Plan, git, folder layout, `index.html`, dev-server config, empty game loop | Opus (this step) | Commit "plan + scaffold" |
-| 1 | Physics engine | vec2 math, bodies, circle/polygon/segment shapes, one-sided segment collision, impulse solver with friction, prismatic spring joint, revolute joint, fixed timestep | **Opus** | All 7 physics tests pass |
-| 2 | Drivable prototype | Car (3 bodies + motor + air control), terrain builder from simple segments, keyboard input, camera with look-ahead, debug renderer (lines/circles), crash detection, instant restart | **Opus** | The yellow car drives over hills and ramps and feels right; tuned by playing |
+| 1 | Physics engine | vec2 math, bodies, circle/polygon/segment shapes, one-sided segment collision, impulse solver with friction, prismatic spring joint, revolute joint, fixed timestep | **Opus** | All 8 physics tests pass |
+| 2 | Drivable prototype | Car (3 bodies + motor + air control), terrain builder from simple segments, keyboard input, camera with look-ahead, debug renderer (lines/circles), upside-down detection → explosion (bodies fly apart) → lose → instant restart | **Opus** | The yellow car drives over hills and ramps and feels right; tuned by playing |
 | 3 | Level system | Level data schema (segment generators: flat, ramp, hill, gap, steps, loop, bumps), coins, finish flag, checkpoints, timer, 1–3 stars, trick detection (flips, airtime, perfect landing), HUD, 3 sample levels | Sonnet | 3 test levels playable from start to finish |
-| 4 | Pixel art & juice | Palettes, car/driver/coin/flag sprites, textured ground, 3-layer parallax per world, particles (dust, sparks, coin pop), screen shake, slow-motion on big jumps, finish celebration | Sonnet | Game looks pixel-art, no debug lines |
-| 5 | Audio | Engine sound (pitch follows wheel RPM), landing, coin, crash, flip, finish, UI clicks; small chiptune sequencer with one track per world; mute and volumes | Haiku (SFX tables) + Sonnet (engine and sequencer) | Sounds play, can be muted |
+| 4 | Pixel art & juice | Palettes, car/driver/coin/flag sprites, textured ground, 3-layer parallax per world, particles (dust, sparks, coin pop), pixel explosion (fireball, smoke, flying debris), "Έχασες!" panel, screen shake, slow-motion on big jumps, finish celebration | Sonnet | Game looks pixel-art, no debug lines |
+| 5 | Audio | Engine sound (pitch follows wheel RPM), landing, coin, explosion, flip, finish, UI clicks; small chiptune sequencer with one track per world; mute and volumes | Haiku (SFX tables) + Sonnet (engine and sequencer) | Sounds play, can be muted |
 | 6 | Menus & save | State machine, main menu, world map, level select with stars and locks, pause, results screen, settings, versioned localStorage save | Sonnet | Full menu flow; progress survives reload |
 | 7 | Cars & upgrades | 7 cars as data (mass, size, wheel radius, torque curve, top speed, grip μ, spring k/c, air control), garage UI with stat bars, 5 upgrade levels × 5 stats, coin economy | Sonnet (UI) + **Opus** (stat balancing with tests) | Each car feels clearly different; `economy.test.js` checks prices against coins earnable |
 | 8 | Special mechanics | Moving platforms, seesaws, collapsing bridges, boost pads, springs, ice/sand/snow surfaces, low gravity, lava | **Opus** (physics objects) + Sonnet (visuals) | Each mechanic has a test level |
