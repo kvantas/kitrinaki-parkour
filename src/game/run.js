@@ -4,7 +4,8 @@
 // `run.events` collects what happened for rendering/audio, drained by the caller:
 //   { type: 'coin', x, y } · { type: 'flag', x, y } · { type: 'trick', x, y, label, coins }
 //   { type: 'land', x, y, speed }   (wheels down after ≥ 0.3 s in the air; speed = m/s down)
-//   { type: 'explode', x, y } · { type: 'finish', x, y }
+//   { type: 'explode', x, y, vx, vy, cause: 'crash' | 'fall' | 'lava' } · { type: 'finish', x, y }
+//   { type: 'boost' | 'spring' | 'crumble', x, y }   (level objects, see objects.js)
 //
 // Restarting from a checkpoint = a new Run with the options saved in
 // `run.checkpoint`: { startX, time, collected: [coin indices], bonus }.
@@ -14,6 +15,7 @@ import { Car } from './car.js';
 import { Camera } from './camera.js';
 import { buildTerrain, addTerrainToWorld, groundAt, resolveCoins } from './terrain.js';
 import { Tricks } from './tricks.js';
+import { createObjects } from './objects.js';
 import { GROUND, LOOP_A, LOOP_B } from './layers.js';
 
 export const STEP = 1 / 120;
@@ -32,9 +34,10 @@ export function starsFor({ finished, collected, total, time, targetTime }) {
 export class Run {
   constructor(trackDef, carSpec, opts = {}) {
     this.trackDef = trackDef;
-    this.world = new World();
+    this.world = new World({ gravity: { x: 0, y: -(trackDef.gravity ?? 9.81) } });
     this.terrain = buildTerrain(trackDef);
-    addTerrainToWorld(this.world, this.terrain, { friction: 1.0 });
+    addTerrainToWorld(this.world, this.terrain);
+    this.objects = createObjects(this.world, this.terrain, trackDef.objects);
 
     const startX = opts.startX ?? this.terrain.startX + 4;
     const g = groundAt(this.terrain, startX);
@@ -90,7 +93,7 @@ export class Run {
 
     if (this.state === 'playing') {
       this.time += dt;
-      if (this.car.chassis.y < this.terrain.killY) this.car.explode();
+      if (this.car.chassis.y < this.terrain.killY) this.car.explode('fall');
       this.updateLoops();
     } else if (this.state === 'finished') {
       this.endTimer += dt;
@@ -100,6 +103,7 @@ export class Run {
     }
 
     this.car.update(dt);
+    for (const o of this.objects) o.update(dt, this);
     this.world.step(dt);
     if (this.state === 'playing') this.updateProgress(dt);
     // After an explosion the view stays on the blast, not on the flying wreck.
@@ -186,7 +190,7 @@ export class Run {
     this.tricks.reset();
     const c = this.car.chassis;
     this.blast = { x: c.x, y: c.y, vx: 0 };
-    this.events.push({ type: 'explode', x: c.x, y: c.y, vx: c.vx, vy: c.vy });
+    this.events.push({ type: 'explode', x: c.x, y: c.y, vx: c.vx, vy: c.vy, cause: this.car.cause });
   }
 
   get resultsReady() { return this.state === 'finished' && this.endTimer >= RESULT_DELAY; }

@@ -40,6 +40,7 @@ export class Fx {
     this.pal = null;
     this.dust = [0, 0];   // fractional spawn counters per wheel
     this.sparks = 0;
+    this.boosting = 0;
   }
 
   reset() {
@@ -63,6 +64,9 @@ export class Fx {
       else if (e.type === 'land') this.land(e, run);
       else if (e.type === 'explode') this.explode(e, run);
       else if (e.type === 'finish') this.confetti(e);
+      else if (e.type === 'boost') this.streaks(e.x, e.y, 12);
+      else if (e.type === 'spring') this.spring(e);
+      else if (e.type === 'crumble') this.crumble(e);
     }
   }
 
@@ -88,7 +92,41 @@ export class Fx {
     this.add({ x, y, vx, vy, g: -1.2, drag: 2, life: rnd(0.35, 0.8), size: Math.random() < 0.5 ? 2 : 3, grow: 5, color: this.pal.dust, fade: true, layer: 0 });
   }
 
+  // Speed lines trailing behind the car.
+  streaks(x, y, n) {
+    for (let i = 0; i < n; i++) {
+      this.add({ kind: 'streak', x: x + rnd(-1.5, 0.5), y: y + rnd(-0.6, 0.9), vx: -rnd(6, 12), life: rnd(0.15, 0.35), size: 4 + Math.floor(rnd(0, 8)),
+        color: pick(['#ffffff', '#9ae8ff', '#4ab8ff']), fade: true, layer: 0 });
+    }
+  }
+
+  // Ring of dust and sparkles flying out from the pad.
+  spring(e) {
+    for (let i = 0; i < 12; i++) this.dustPuff(e.x, e.y - 0.3, (i % 2 ? 1 : -1) * rnd(2, 7), rnd(0, 0.6));
+    this.sparkle(e.x, e.y, 8, ['#ffd21f', '#ff6a50', '#ffffff'], 5);
+    this.shake.add(0.15);
+  }
+
+  crumble(e) {
+    for (let i = 0; i < 6; i++) {
+      this.add({ kind: 'debris', x: e.x + rnd(-0.7, 0.7), y: e.y + 0.2, vx: rnd(-1.5, 1.5), vy: rnd(0.5, 2.5), g: 14, life: rnd(0.8, 1.4),
+        size: 2 + Math.floor(rnd(0, 2)), h: 1 + Math.floor(rnd(0, 2)), color: pick(['#b07840', '#744a22', '#d8a06a']), angle: rnd(0, 6), spin: rnd(-10, 10), bounces: 0 });
+    }
+    for (let i = 0; i < 3; i++) this.dustPuff(e.x + rnd(-0.7, 0.7), e.y + 0.2, rnd(-1, 1), rnd(0.2, 1));
+  }
+
+  // Lava: a fountain of glowing blobs and embers drifting up, on top of the usual blast.
+  lavaBurst(e) {
+    for (let i = 0; i < 16; i++) {
+      this.add({ x: e.x + rnd(-0.8, 0.8), y: e.y, vx: rnd(-3, 3), vy: rnd(5, 11), g: 16, life: rnd(0.6, 1.1), size: 2 + Math.floor(rnd(0, 2)), color: pick(FIRE.slice(0, 3)), fade: true });
+    }
+    for (let i = 0; i < 24; i++) {
+      this.add({ x: e.x + rnd(-1.5, 1.5), y: e.y + rnd(0, 0.5), vx: rnd(-1, 1), vy: rnd(1, 4), g: -1.5, drag: 0.4, life: rnd(1.2, 2.4), color: pick(['#ffc030', '#ff7a20', '#fff4b0']), fade: true });
+    }
+  }
+
   explode(e, run) {
+    if (e.cause === 'lava') this.lavaBurst(e);
     this.flash = 1;
     this.shake.add(0.95);
     this.add({ kind: 'fire', x: e.x, y: e.y, life: 0.55, size: 3, grow: 42 });
@@ -158,6 +196,11 @@ export class Fx {
       }
     });
 
+    if (run.objects.some(o => o.on)) {   // on a boost pad
+      this.boosting += 70 * dt;
+      for (; this.boosting >= 1; this.boosting--) this.streaks(car.chassis.x - 0.5, car.chassis.y, 1);
+    }
+
     const c = car.chassis;
     const contact = c.contacts[0]?.points[0];
     if (contact && Math.hypot(c.vx, c.vy) > 3) {
@@ -188,6 +231,8 @@ export class Fx {
         const swap = Math.floor(p.angle / (Math.PI / 3)) % 2 !== 0;
         const w = swap ? p.h : p.size, h = swap ? p.size : p.h;
         ctx.fillRect(x - (w >> 1), y - (h >> 1), w, h);
+      } else if (p.kind === 'streak') {
+        ctx.fillRect(x, y, p.size, 1);
       } else if (p.kind === 'confetti') {
         const flip = Math.floor(p.age * 7 + p.phase) % 2 === 0;
         ctx.globalAlpha = f > 0.8 ? 0.5 : 1;

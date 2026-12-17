@@ -95,12 +95,14 @@ export class World {
 
   // Static one-sided polyline; the free side is on the left of the drawing
   // direction (draw terrain left→right). Returns the created segments.
+  // opts.each(p, q), if given, adds options per segment (e.g. its material).
   addPolyline(points, opts = {}) {
     const segs = [];
     for (let i = 0; i + 1 < points.length; i++) {
       const p = points[i], q = points[i + 1];
       if (Math.hypot(q.x - p.x, q.y - p.y) < 1e-6) continue;
-      segs.push(this.addShape(this.ground, new Segment(p.x, p.y, q.x, q.y, opts)));
+      const o = opts.each ? { ...opts, ...opts.each(p, q) } : opts;
+      segs.push(this.addShape(this.ground, new Segment(p.x, p.y, q.x, q.y, o)));
     }
     for (let i = 0; i < segs.length; i++) {
       segs[i].prev = segs[i - 1] ?? (opts.closed ? segs[segs.length - 1] : null);

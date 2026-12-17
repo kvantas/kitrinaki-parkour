@@ -1,7 +1,9 @@
 import { WORLD1 } from './world1.js';
+import { TEST_LEVELS } from './test.js';
 
 export const LEVEL_LIST = [...WORLD1];
-export const LEVELS = Object.fromEntries(LEVEL_LIST.map(l => [l.id, l]));
+// Test levels are reachable with ?level=<id> but are not in the menus.
+export const LEVELS = Object.fromEntries([...LEVEL_LIST, ...TEST_LEVELS].map(l => [l.id, l]));
 
 export function nextLevelId(id) {
   const i = LEVEL_LIST.findIndex(l => l.id === id);

@@ -22,6 +22,24 @@ export const SFX = {
     { kind: 'tone', type: 'sine', freqs: [80], glide: 28, dur: 1.1, vol: 0.6 },
     { kind: 'tone', type: 'sawtooth', freqs: [120], glide: 35, dur: 0.6, vol: 0.2 },
   ],
+  boost: [
+    { kind: 'noise', filter: 'bandpass', from: 400, to: 3200, q: 2, dur: 0.5, vol: 0.4 },
+    { kind: 'tone', type: 'sawtooth', freqs: [180], glide: 620, dur: 0.35, vol: 0.1 },
+  ],
+  spring: [
+    { kind: 'tone', type: 'triangle', freqs: [170], glide: 560, dur: 0.32, vol: 0.45 },
+    { kind: 'tone', type: 'square', freqs: [340], glide: 1100, dur: 0.22, vol: 0.07 },
+    { kind: 'noise', filter: 'lowpass', from: 900, to: 150, dur: 0.1, vol: 0.3 },
+  ],
+  crumble: [
+    { kind: 'noise', filter: 'bandpass', from: 700, to: 260, q: 6, dur: 0.3, vol: 0.28 },
+    { kind: 'tone', type: 'sawtooth', freqs: [150], glide: 85, dur: 0.28, vol: 0.07 },
+    { kind: 'noise', filter: 'highpass', from: 1500, to: 800, dur: 0.07, vol: 0.3, at: 0.18 },
+  ],
+  sizzle: [
+    { kind: 'noise', filter: 'highpass', from: 2500, to: 7000, dur: 1.1, vol: 0.28, at: 0.1 },
+    { kind: 'noise', filter: 'bandpass', from: 300, to: 120, q: 3, dur: 0.8, vol: 0.35 },
+  ],
   finish: [
     { kind: 'tone', type: 'square', freqs: [523, 659, 784, 659, 784, 1047], step: 0.11, dur: 0.2, vol: 0.15 },
     { kind: 'tone', type: 'triangle', freqs: [262, 330, 392, 330, 392, 523], step: 0.11, dur: 0.22, vol: 0.25 },

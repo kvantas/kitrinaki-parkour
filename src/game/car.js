@@ -4,6 +4,7 @@
 
 import { Circle, Polygon } from '../physics/shapes.js';
 import { GROUND, LOOP_A, CAR } from './layers.js';
+import { surfaceOf } from './surfaces.js';
 
 const AIR_DENSITY = 1.2;      // kg/m³
 const UPSIDE_DOWN_COS = -0.5; // more than 120° from upright
@@ -67,6 +68,7 @@ export class Car {
   // Call once per fixed physics step, before world.step(dt).
   update(dt) {
     if (this.state !== 'driving') return;
+    if (this.touchesDeadly()) return this.explode('lava');
     this.checkUpsideDown(dt);
     if (this.state !== 'driving') return;
 
@@ -76,6 +78,7 @@ export class Car {
       const j = w.joint;
       // Relative wheel spin; rolling forward is clockwise (negative).
       const spin = w.body.w - this.chassis.w;
+      this.softGround(w, spin, dt);
       if (input.handbrake || (input.brake && fwd > 0.5)) {
         j.motorSpeed = 0; j.maxMotorTorque = engine.brakeTorque;
       } else if (input.gas && w.drive) {
@@ -105,6 +108,24 @@ export class Car {
     if (dir && this.airborne && dir * c.w < this.spec.maxAirSpin) c.applyTorque(dir * this.spec.airControl);
   }
 
+  // Soft ground (sand, snow) brakes the wheel: rolling resistance C·N·r against its spin,
+  // faded out near standstill so it never spins the wheel backwards.
+  softGround(w, spin, dt) {
+    let t = 0;
+    for (const c of w.body.contacts) {
+      const roll = surfaceOf(c.shapeA)?.roll ?? surfaceOf(c.shapeB)?.roll ?? 0;
+      if (!roll) continue;
+      let n = 0;
+      for (const p of c.points) n += p.normalImpulse;
+      t += roll * (n / dt) * w.radius;
+    }
+    if (t) w.body.applyTorque(-t * Math.max(-1, Math.min(1, spin)));
+  }
+
+  touchesDeadly() {
+    return this.bodies.some(b => b.contacts.some(c => surfaceOf(c.shapeA)?.deadly || surfaceOf(c.shapeB)?.deadly));
+  }
+
   checkUpsideDown(dt) {
     if (this.roof.touching.length > 0) return this.explode();
     if (this.chassis.contacts.length > 0 && this.chassis.cos < UPSIDE_DOWN_COS) {
@@ -115,9 +136,10 @@ export class Car {
     }
   }
 
-  explode() {
+  explode(cause = 'crash') {
     if (this.state === 'exploded') return;
     this.state = 'exploded';
+    this.cause = cause;
     const c = this.chassis;
     for (const w of this.wheels) {
       this.world.removeJoint(w.joint);

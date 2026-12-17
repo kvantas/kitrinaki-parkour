@@ -1,16 +1,15 @@
-// Draws one frame: sky, parallax, terrain, collectibles, car, effects.
+// Draws one frame: sky, parallax, terrain, level objects, collectibles, car, effects.
 // Reads the Run only; bodies are interpolated between the last two physics steps.
 
 import { groundAt } from '../game/terrain.js';
 import { paletteFor } from './palettes.js';
 import { sceneFor, drawParallax } from './parallax.js';
 import { drawGround, drawLoops } from './ground.js';
+import { drawObjects, interpolated } from './objects.js';
 import { getSprites, wheelFrame } from './sprites.js';
 import { drawDebug } from './debugOverlay.js';
 
 export const PX_PER_M = 16;
-
-const lerp = (a, b, t) => a + (b - a) * t;
 
 // Pixel mapping for one frame; the shake offset is folded into the camera pixel.
 function makeView(ctx, cam, shake) {
@@ -30,8 +29,9 @@ export function render(ctx, run, alpha, fx) {
   ctx.imageSmoothingEnabled = false;
 
   drawParallax(ctx, sceneFor(pal), run.camera.x, run.camera.y, run.trackDef.start.y + 1.5, fx.t);
-  drawGround(ctx, run, pal, view);
+  drawGround(ctx, run, pal, view, fx.t);
   drawLoops(ctx, run, pal, view);
+  drawObjects(ctx, run, view, alpha, fx.t);
   drawFlags(ctx, run, sprites, view, fx.t);
   drawCoins(ctx, run, sprites, view, fx.t);
   fx.draw(ctx, view, 0);
@@ -45,13 +45,6 @@ export function render(ctx, run, alpha, fx) {
     ctx.globalAlpha = 1;
   }
   if (fx.debug) drawDebug(ctx, run, view, alpha);
-}
-
-function interpolated(b, alpha) {
-  return {
-    x: lerp(b.prevX ?? b.x, b.x, alpha), y: lerp(b.prevY ?? b.y, b.y, alpha),
-    angle: lerp(b.prevAngle ?? b.angle, b.angle, alpha),
-  };
 }
 
 function drawCar(ctx, run, sprites, view, alpha) {

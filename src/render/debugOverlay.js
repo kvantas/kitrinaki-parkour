@@ -1,4 +1,7 @@
-// F3 overlay: physics shape outlines and contact points of the moving bodies.
+// F3 overlay: physics shape outlines of the moving bodies (car, platforms, seesaws, planks),
+// the zones of boost and spring pads, and contact points.
+
+import { groundAt } from '../game/terrain.js';
 
 export function drawDebug(ctx, run, view, alpha) {
   ctx.lineWidth = 1;
@@ -22,6 +25,12 @@ export function drawDebug(ctx, run, view, alpha) {
       ctx.strokeStyle = shape.isSensor ? '#ff44ff' : '#00ff66';
       ctx.stroke();
     }
+  }
+  ctx.strokeStyle = '#ffd21f';
+  for (const o of run.objects) {
+    if (o.def.type !== 'boost' && o.def.type !== 'spring') continue;
+    const { x, len } = o.d, y = view.sy(groundAt(run.terrain, x + len / 2).y);
+    ctx.strokeRect(view.sx(x) + 0.5, y - 8.5, len * 16, 8);
   }
   ctx.fillStyle = '#ff2020';
   for (const c of run.world.contacts) for (const p of c.points) ctx.fillRect(view.sx(p.x) - 1, view.sy(p.y) - 1, 3, 3);

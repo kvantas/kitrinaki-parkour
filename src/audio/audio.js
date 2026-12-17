@@ -13,6 +13,7 @@ export class GameAudio {
     this.ctx = null;
     this.world = null;
     this.prevState = null;
+    this.lastCrumble = -1;
     this.onChange = () => {};   // called after mute/volume changes (UI hook)
     const init = () => {
       this.init();
@@ -85,7 +86,14 @@ export class GameAudio {
       else if (e.type === 'land') {
         const p = landParams(e.speed);
         if (p) s.play('land', p.gain, p.rate);
-      } else if (['flag', 'trick', 'explode', 'finish'].includes(e.type)) s.play(e.type);
+      } else if (e.type === 'crumble') {   // a bridge sends one per plank: don't stack the creaks
+        const now = this.ctx.currentTime;
+        if (now - this.lastCrumble > 0.15) s.play('crumble');
+        this.lastCrumble = now;
+      } else if (['flag', 'trick', 'explode', 'finish', 'boost', 'spring'].includes(e.type)) {
+        s.play(e.type);
+        if (e.type === 'explode' && e.cause === 'lava') s.play('sizzle');
+      }
     }
   }
 
