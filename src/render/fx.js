@@ -37,6 +37,7 @@ export class Fx {
     this.t = 0;
     this.flash = 0;
     this.debug = false;   // F3 overlay
+    this.fps = 0;         // smoothed frames per second, shown by the overlay
     this.pal = null;
     this.dust = [0, 0];   // fractional spawn counters per wheel
     this.sparks = 0;
@@ -162,15 +163,18 @@ export class Fx {
     this.scraping = false;
     if (run.state === 'playing') this.emit(dt, run);
 
-    for (const p of this.parts) {
+    const parts = this.parts;
+    let n = 0;
+    for (const p of parts) {
       p.age += dt;
       p.vy -= p.g * dt;
       if (p.drag) { const k = Math.max(0, 1 - p.drag * dt); p.vx *= k; p.vy *= k; }
       if (p.kind === 'confetti') p.vx += Math.sin(p.age * 8 + p.phase) * 6 * dt;
       p.x += p.vx * dt; p.y += p.vy * dt;
       if (p.kind === 'debris') this.bounceDebris(p, dt, run);
+      if (p.age < p.life) parts[n++] = p; // compact in place: no new array every frame
     }
-    this.parts = this.parts.filter(p => p.age < p.life);
+    parts.length = n;
   }
 
   // Debris bounces once off the ground, then slides to a stop.

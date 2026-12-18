@@ -2,7 +2,11 @@
 <html lang="el">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1a1423">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Κιτρινάκι Parkour</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -16,12 +20,18 @@
     </div>
     <div id="help">→/D γκάζι · ←/A φρένο · Esc παύση · M ήχος</div>
     <button id="pause" type="button" aria-label="Παύση">⏸</button>
-    <button id="sound" type="button"></button>
+    <div id="tools"><button id="fs" type="button" class="hidden"></button><button id="sound" type="button"></button></div>
+    <div id="tip"></div>
+    <div id="pedals">
+      <div id="pedalBrake" class="pedal" data-pedal="brake"><i></i><span>◀</span></div>
+      <div id="pedalGas" class="pedal" data-pedal="gas"><i></i><span>▶</span></div>
+    </div>
     <div id="big"></div>
     <div id="popups"></div>
     <div id="toasts"></div>
     <div id="menu"></div>
   </div>
+  <div id="rotate"><div class="phone"></div><p>Γύρισε τη συσκευή οριζόντια</p></div>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

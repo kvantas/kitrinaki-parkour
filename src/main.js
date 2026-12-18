@@ -20,12 +20,16 @@ import { GameAudio } from './audio/audio.js';
 import { LEVELS, nextLevelId } from './levels/index.js';
 import { Menus, fmt } from './ui/menus.js';
 import * as garage from './ui/garage.js';
+import * as fullscreen from './ui/fullscreen.js';
+import { fitScale, needsRotate } from './ui/layout.js';
+import { setupPedals, detectTouch } from './ui/touch.js';
+import { Tutorial, hintText, wantsTutorial } from './game/tutorial.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const stage = document.getElementById('stage');
 const $ = id => document.getElementById(id);
-const bigEl = $('big'), speedEl = $('speed'), timeEl = $('time'), coinsEl = $('coins'), popupsEl = $('popups'), toastsEl = $('toasts'), soundEl = $('sound');
+const bigEl = $('big'), speedEl = $('speed'), timeEl = $('time'), coinsEl = $('coins'), popupsEl = $('popups'), toastsEl = $('toasts'), soundEl = $('sound'), fsEl = $('fs'), helpEl = $('help'), tipEl = $('tip');
 const input = new Input();
 const fx = new Fx();
 
@@ -38,6 +42,33 @@ const menus = new Menus($('menu'), save, act);
 const showSound = () => { soundEl.textContent = save.settings.muted ? '🔇 Ήχος: όχι' : '🔈 Ήχος: ναι'; };
 audio.onChange = () => { showSound(); if (mode === 'settings') menus.refresh(); };
 showSound();
+// Writes only when the text changed (DOM writes every frame are wasteful).
+const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+
+// Touch: pedals, touch wording in the help line, no browser gestures or menus inside the game.
+let touch = false;
+const HELP = ['→/D γκάζι · ←/A φρένο · Esc παύση · M ήχος', 'Δεξί πεντάλ γκάζι · Αριστερό φρένο'];
+function releasePedals() {
+  input.touch.gas = input.touch.brake = false;
+  for (const el of document.querySelectorAll('.pedal.on')) el.classList.remove('on');
+}
+function setTouch() {
+  touch = true;
+  stage.classList.add('touch');
+  document.body.classList.add('touch');
+  helpEl.textContent = HELP[1];
+  checkOrientation();
+}
+setupPedals({ gas: $('pedalGas'), brake: $('pedalBrake') }, input.touch);
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+// Fullscreen button (hidden where the API is missing) and the F key.
+const showFs = () => { fsEl.textContent = fullscreen.active() ? '⛶ Πλήρης οθόνη: ναι' : '⛶ Πλήρης οθόνη: όχι'; };
+if (fullscreen.supported()) { fsEl.classList.remove('hidden'); showFs(); }
+fsEl.addEventListener('click', fullscreen.toggle);
+fullscreen.onChange(() => { showFs(); if (mode === 'settings') menus.refresh(); resize(); });
+
 stage.addEventListener('mousedown', e => e.target.closest('button') && e.preventDefault()); // keep keyboard focus off buttons
 soundEl.addEventListener('click', () => audio.toggleMute());
 $('pause').addEventListener('click', pause);
@@ -49,12 +80,14 @@ document.addEventListener('visibilitychange', () => {
 });
 
 let mode, settingsFrom, settingsData, garageFrom, run, runInfo, levelId, attract = false, timeScale = 1;
+let tutorial = null;                 // first-level hints (1-1 until finished once)
 let mini = null, miniStart = null;  // the running mini-game, and { id, arg } to restart it
 let recorder = null, carUsed;        // inputs of the level run being played (for its ghost)
 
 function setMode(m, data) {
   mode = m;
   stage.dataset.mode = m;
+  if (m !== 'play') releasePedals();
   if (m === 'play') menus.hide(); else menus.show(m, data);
 }
 
@@ -65,6 +98,7 @@ function startAttract() {
   bigEl.textContent = '';
   run = new Run(LEVELS['1-1'], carSpecFor(save));
   attract = true;
+  tutorial = null;
   audio.playMusic(1);
   fx.reset();
   timeScale = 1;
@@ -79,6 +113,7 @@ function startLevel(id, opts, carId) {
   run = new Run(LEVELS[id], carSpecFor(save, carUsed), opts);
   recorder = opts ? null : new Recorder(); // a ghost needs a run from the start
   attract = false;
+  tutorial = !opts && wantsTutorial(id, save) ? new Tutorial() : null;
   runInfo = { startX: run.car.chassis.x };
   save.stats.runs++;
   audio.playMusic(worldOf(id));
@@ -95,6 +130,7 @@ function startMini(id, arg = miniStart?.arg) {
   run = mini.run;
   attract = false;
   recorder = null;
+  tutorial = null;
   runInfo = { startX: run.car.chassis.x };
   save.stats.runs++;
   audio.playMusic(run.trackDef.world ?? 1);
@@ -198,6 +234,7 @@ function act(name, arg) {
     case 'settings': settingsFrom = mode; settingsData = menus.data; return setMode('settings');
     case 'closeSettings': return setMode(settingsFrom, settingsData);
     case 'mute': return audio.toggleMute();
+    case 'fullscreen': return fullscreen.toggle();
     case 'vol': {
       const [key, dir] = arg.split(':');
       const v = Math.round((save.settings[key] + Number(dir) * 0.1) * 10) / 10;
@@ -214,15 +251,30 @@ function act(name, arg) {
   }
 }
 
+// Scale the canvas to the visible viewport (inside the safe-area padding) and the UI font with it.
 function resize() {
-  const fit = Math.min(innerWidth / canvas.width, innerHeight / canvas.height);
-  const scale = fit >= 1 ? Math.floor(fit) : fit; // integer scaling keeps pixels crisp
+  const vv = window.visualViewport, cs = getComputedStyle(document.body);
+  const pad = side => parseFloat(cs[`padding${side}`]) || 0;
+  const w = (vv?.width ?? innerWidth) - pad('Left') - pad('Right');
+  const h = (vv?.height ?? innerHeight) - pad('Top') - pad('Bottom');
+  const scale = fitScale(w, h, canvas.width, canvas.height);
   canvas.style.width = `${canvas.width * scale}px`;
   canvas.style.height = `${canvas.height * scale}px`;
-  stage.style.fontSize = `${Math.max(10, scale * 6)}px`;
+  stage.style.fontSize = `${scale * 6}px`;
+  document.body.style.height = vv ? `${vv.height}px` : '';
+  checkOrientation();
 }
-addEventListener('resize', resize);
+
+// Portrait on a touch device: the rotate overlay covers the game, which pauses meanwhile.
+function checkOrientation() {
+  const portrait = needsRotate(touch, innerWidth, innerHeight);
+  document.body.classList.toggle('portrait', portrait);
+  if (portrait) { input.touch.gas = input.touch.brake = false; pause(); }
+}
+for (const t of [window, window.visualViewport]) t?.addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 100)); // sizes settle after the event
 resize();
+detectTouch(setTouch);
 
 // Slow motion while falling from a big jump (set enabled to false to turn it off).
 const SLOWMO = { enabled: true, scale: 0.55, minHeight: 4, easeIn: 6, easeOut: 20 }; // heights in m, ease rates per s
@@ -237,6 +289,7 @@ function slowMoTarget() {
 function handleKeys() {
   for (const code of input.pressed()) {
     if (code === 'F3') fx.debug = !fx.debug;
+    else if (code === 'KeyF') fullscreen.toggle();
     else if (code === 'KeyM') audio.toggleMute();
     else if (menus.key(code)) continue;
     else if (mode === 'play' && (code === 'Escape' || code === 'KeyP')) pause();
@@ -257,12 +310,18 @@ function countEvents() {
   }
 }
 
+function tutorialState() {
+  const car = run.car;
+  return { time: run.time, x: car.chassis.x, speed: Math.abs(car.forwardSpeed), airborne: car.airborne, airTime: run.airTime, tilt: car.chassis.cos, coins: run.coinsCollected };
+}
+
 const MAX_STEPS = 6;
 let acc = 0, last = performance.now();
 
 function frame(now) {
   const realDt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  if (realDt > 0) fx.fps += (1 / realDt - fx.fps) * 0.1;
   handleKeys();
 
   // Paused (also while settings were opened from the pause menu): nothing advances.
@@ -290,12 +349,15 @@ function frame(now) {
   render(ctx, run, acc / STEP, fx, mini);
 
   if (!attract) {
-    speedEl.textContent = `${Math.round(Math.abs(run.car.forwardSpeed) * 3.6)} km/h`;
+    setText(speedEl, `${Math.round(Math.abs(run.car.forwardSpeed) * 3.6)} km/h`);
     const hud = mini?.hud;
-    timeEl.textContent = fmt(hud ? hud.time ?? 0 : run.time);
-    timeEl.style.visibility = hud && hud.time === null ? 'hidden' : '';
-    coinsEl.textContent = hud ? hud.info : `● ${run.coinsCollected}/${run.coins.length}` + (run.bonus ? ` +${run.bonus}` : '');
-    bigEl.textContent = hud?.big ?? '';
+    setText(timeEl, fmt(hud ? hud.time ?? 0 : run.time));
+    const hidden = hud && hud.time === null ? 'hidden' : '';
+    if (timeEl.style.visibility !== hidden) timeEl.style.visibility = hidden;
+    setText(coinsEl, hud ? hud.info : `● ${run.coinsCollected}/${run.coins.length}` + (run.bonus ? ` +${run.bonus}` : ''));
+    setText(bigEl, hud?.big ?? '');
+    const hint = tutorial && mode === 'play' && run.state === 'playing' ? tutorial.update(tutorialState()) : null;
+    setText(tipEl, hint ? hintText(hint, touch) : '');
     for (const p of mini ? mini.popups : run.popups) {
       if (p.shown) continue;
       p.shown = true;
@@ -315,4 +377,17 @@ if (LEVELS[wanted]) startLevel(wanted, undefined, CARS[params.get('car')]?.id); 
 requestAnimationFrame(frame);
 
 // Handy for debugging from the console.
-window.game = { get run() { return run; }, get mini() { return mini; }, save, audio, loadLevel: id => LEVELS[id] && startLevel(id), startMini };
+// game.bench(n) times n rendered frames of the current run and n physics steps of a throwaway 1-1 run.
+function bench(n = 300) {
+  const t0 = performance.now();
+  for (let i = 0; i < n; i++) render(ctx, run, (i % 10) / 10, fx, mini);
+  ctx.getImageData(0, 0, 1, 1); // forces the GPU to finish before the clock stops
+  const renderMs = (performance.now() - t0) / n;
+  const r = new Run(LEVELS['1-1'], carSpecFor(save)), t1 = performance.now();
+  for (let i = 0; i < n; i++) { const b = botInput(r); r.setInput(b.gas, b.brake); r.fixedUpdate(STEP); if (r.state === 'lost') break; }
+  const stepMs = (performance.now() - t1) / n;
+  // 120 Hz physics = 2 steps per 60 FPS frame.
+  return { renderMs, stepMs, frameMs: renderMs + 2 * stepMs, budgetMs: 1000 / 60 };
+}
+
+window.game = { get run() { return run; }, get mini() { return mini; }, save, audio, loadLevel: id => LEVELS[id] && startLevel(id), startMini, bench };

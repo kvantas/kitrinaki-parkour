@@ -3,6 +3,9 @@
 html, body {
   margin: 0;
   height: 100%;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   background: #1a1423;
   color: #fff;
   font-family: "Trebuchet MS", system-ui, sans-serif;
@@ -11,7 +14,14 @@ html, body {
   touch-action: none;
 }
 
-body { display: flex; align-items: center; justify-content: center; }
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100dvh;
+  /* keep the stage out of notches and rounded corners */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
 
 #stage { position: relative; }
 
@@ -118,10 +128,8 @@ body { display: flex; align-items: center; justify-content: center; }
 
 .hidden { display: none; }
 
-#sound {
-  position: absolute;
-  right: 0.7em;
-  bottom: 0.3em;
+#tools { position: absolute; right: 0.7em; bottom: 0.3em; display: flex; gap: 0.4em; }
+#sound, #fs {
   padding: 0.1em 0.5em;
   font: inherit;
   font-size: 0.6em;
@@ -132,7 +140,8 @@ body { display: flex; align-items: center; justify-content: center; }
   opacity: 0.75;
   cursor: pointer;
 }
-#sound:hover { opacity: 1; }
+#sound:hover, #fs:hover { opacity: 1; }
+#fs.hidden { display: none; }
 
 /* ---- Menus (all sizes in em, so they scale with the stage font-size) ---- */
 
@@ -140,12 +149,12 @@ body { display: flex; align-items: center; justify-content: center; }
 #menu > * { pointer-events: auto; }
 
 /* Menu screens hide the in-game HUD; the pause button and sound toggle only exist while playing. */
-#stage[data-mode="title"] :is(#hud, #help, #pause, #sound),
-#stage[data-mode="login"] :is(#hud, #help, #pause, #sound),
-#stage[data-mode="trophies"] :is(#hud, #help, #pause, #sound),
-#stage[data-mode="worlds"] :is(#hud, #help, #pause, #sound),
-#stage[data-mode="levels"] :is(#hud, #help, #pause, #sound),
-#stage[data-mode="settings"] :is(#hud, #help, #pause, #sound) { display: none; }
+#stage[data-mode="title"] :is(#hud, #help, #pause, #tools, #tip),
+#stage[data-mode="login"] :is(#hud, #help, #pause, #tools, #tip),
+#stage[data-mode="trophies"] :is(#hud, #help, #pause, #tools, #tip),
+#stage[data-mode="worlds"] :is(#hud, #help, #pause, #tools, #tip),
+#stage[data-mode="levels"] :is(#hud, #help, #pause, #tools, #tip),
+#stage[data-mode="settings"] :is(#hud, #help, #pause, #tools, #tip) { display: none; }
 #stage[data-mode="paused"] :is(#help, #pause), #stage[data-mode="lost"] #pause, #stage[data-mode="results"] #pause { display: none; }
 
 #pause {
@@ -225,7 +234,7 @@ body { display: flex; align-items: center; justify-content: center; }
 #results { margin: 0.2em 0 0.4em; line-height: 1.5; }
 
 /* ---- Garage (must fit 38 × 21 em: a 384 × 216 stage at 10 px font) ---- */
-#stage[data-mode="garage"] :is(#hud, #help, #pause, #sound) { display: none; }
+#stage[data-mode="garage"] :is(#hud, #help, #pause, #tools, #tip) { display: none; }
 #garage { padding: 0.4em 0.7em; white-space: normal; }
 #garage h2 { margin: 0; font-size: 1.1em; }
 #garage button { font-size: 0.8em; padding: 0.2em 0.6em; }
@@ -275,8 +284,8 @@ body { display: flex; align-items: center; justify-content: center; }
   text-shadow: 2px 2px 0 #000;
   pointer-events: none;
 }
-#stage[data-mode="minis"] :is(#hud, #help, #pause, #sound),
-#stage[data-mode="ghosts"] :is(#hud, #help, #pause, #sound) { display: none; }
+#stage[data-mode="minis"] :is(#hud, #help, #pause, #tools, #tip),
+#stage[data-mode="ghosts"] :is(#hud, #help, #pause, #tools, #tip) { display: none; }
 #stage[data-mode="miniresults"] #pause { display: none; }
 
 .minis { grid-template-columns: repeat(2, 16em); }
@@ -324,3 +333,82 @@ body { display: flex; align-items: center; justify-content: center; }
 #trophies button.ach.done { background: #7dff8a; box-shadow: inset -0.15em -0.15em 0 #3aa84a, inset 0.15em 0.15em 0 #d8ffd8, 0 0 0 0.12em #000, 0.3em 0.3em 0 0.12em #000; }
 .pbar { display: block; width: 100%; height: 0.5em; margin-top: auto; background: #5a4a6a; box-shadow: 0 0 0 0.1em #000; }
 .pbar i { display: block; height: 100%; background: #ff6a3d; }
+
+/* ---- Touch: pedals, tutorial tip, rotate hint ---- */
+#pedals { display: none; }
+#stage.touch[data-mode="play"] #pedals { display: block; }
+.pedal {
+  position: absolute;
+  bottom: 1.6em;
+  width: 10em;
+  height: 7em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f6e27a;
+  background: rgba(43, 29, 58, 0.5);
+  border: 0.15em solid rgba(246, 226, 122, 0.8);
+  box-shadow: inset 0 0 0 0.08em rgba(0, 0, 0, 0.5), 0 0 0 0.06em #000, 0.12em 0.12em 0 0.06em #000;
+  text-shadow: 0.07em 0.07em 0 #000;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.pedal span { font-size: 2.6em; }
+.pedal i { position: absolute; inset: 0.12em; background: repeating-linear-gradient(0deg, transparent 0 0.12em, rgba(0, 0, 0, 0.25) 0.12em 0.18em); pointer-events: none; }
+#pedalBrake { left: 0.7em; }
+#pedalGas { right: 0.7em; }
+.pedal.on {
+  background: rgba(246, 226, 122, 0.55);
+  color: #2b1d3a;
+  transform: translate(0.08em, 0.08em);
+  box-shadow: inset 0 0 0 0.08em rgba(0, 0, 0, 0.5), 0 0 0 0.06em #000;
+}
+
+#tip {
+  position: absolute;
+  top: 2.2em;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90%;
+  padding: 0.25em 0.9em;
+  text-align: center;
+  font-size: 0.9em;
+  font-weight: bold;
+  color: #fff;
+  background: rgba(43, 29, 58, 0.85);
+  border: 0.15em solid #f6e27a;
+  box-shadow: 0 0 0 0.12em #000, 0.25em 0.25em 0 0.12em #000;
+  pointer-events: none;
+}
+#tip:empty { display: none; }
+#stage[data-mode="paused"] #tip { display: none; }
+
+/* Portrait on a touch device: a pixel phone that turns sideways. */
+#rotate {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5em;
+  background: #1a1423;
+  color: #f6e27a;
+  font-size: 1.1rem;
+  font-weight: bold;
+  text-align: center;
+  padding: 1em;
+}
+body.portrait.touch #rotate { display: flex; }
+#rotate p { margin: 0; text-shadow: 2px 2px 0 #000; }
+#rotate .phone {
+  width: 3.5em;
+  height: 6em;
+  background: #2b1d3a;
+  border: 0.3em solid #f6e27a;
+  box-shadow: inset 0 0 0 0.2em #2b1d3a, inset 0 -0.7em 0 0.2em #3d2d52, 0 0 0 0.15em #000, 0.3em 0.3em 0 0.15em #000;
+  animation: turn 2s steps(8) infinite;
+}
+@keyframes turn { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }

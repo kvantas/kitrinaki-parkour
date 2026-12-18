@@ -4,6 +4,7 @@
 
 import { PALETTES } from '../render/palettes.js';
 import * as garage from './garage.js';
+import * as fullscreen from './fullscreen.js';
 import { WORLDS, worldLevels, worldStars, worldOpen, isUnlocked } from '../game/progress.js';
 import { LEVEL_LIST } from '../levels/index.js';
 import { MINIGAMES } from '../minigames/index.js';
@@ -165,6 +166,7 @@ const SCREENS = {
         : btn('wipeAsk', 'Διαγραφή προόδου');
       return `<div class="panel menu"><h2>Ρυθμίσεις</h2>${rows}
         <div class="setting"><span>Σίγαση</span>${btn('mute', s.muted ? 'Ναι' : 'Όχι')}</div>
+        ${fullscreen.supported() ? `<div class="setting"><span>Πλήρης οθόνη</span>${btn('fullscreen', fullscreen.active() ? 'Ναι' : 'Όχι')}</div>` : ''}
         <div class="row">${danger}</div><div class="row">${btn('closeSettings', 'Πίσω')}</div></div>`;
     },
   },

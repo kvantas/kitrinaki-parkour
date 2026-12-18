@@ -128,6 +128,9 @@ function surfacePattern(ctx, name, frame) {
 
 const tops = new Float32Array(384);
 const surfs = new Array(384);
+const hcol = new Float32Array(384);   // hash of each column's world x, once per frame
+const origin = new DOMMatrix();       // reused pattern transform
+const groundLines = new WeakMap();    // terrain → its 'ground' polylines
 
 export function drawGround(ctx, run, pal, view, t = 0) {
   const { W, H, camPxX, camPxY } = view;
@@ -153,7 +156,8 @@ export function drawGround(ctx, run, pal, view, t = 0) {
   }
 
   // Beyond the start and end walls the ground is a solid cliff of the level's surface.
-  const lines = run.terrain.polylines.filter(l => l.kind === 'ground');
+  let lines = groundLines.get(run.terrain);
+  if (!lines) groundLines.set(run.terrain, lines = run.terrain.polylines.filter(l => l.kind === 'ground'));
   const first = lines[0], last = lines[lines.length - 1];
   for (let c = 0; c < W; c++) {
     const wx = (camPxX + c + 0.5 - W / 2) / PX;
@@ -163,13 +167,19 @@ export function drawGround(ctx, run, pal, view, t = 0) {
 
   // Body: the pattern of each column's surface.
   const dirt = dirtPattern(ctx, ground);
-  const origin = new DOMMatrix().translate(W / 2 - camPxX, H / 2 + camPxY);
-  let current = null;
-  for (let c = 0; c < W; c++) {
-    if (tops[c] >= H) continue;
-    const pat = LOOKS[surfs[c]] ? surfacePattern(ctx, surfs[c], frame) : dirt;
-    if (pat !== current) { current = pat; pat.setTransform?.(origin); ctx.fillStyle = pat; }
-    ctx.fillRect(c, tops[c] + 3, 1, H - tops[c]);
+  origin.e = W / 2 - camPxX; origin.f = H / 2 + camPxY;
+  let current = null, x0 = 0, runTop = 0, runPat = null;   // consecutive columns with the same top and pattern are one rect
+  for (let c = 0; c <= W; c++) {
+    const top = c < W && tops[c] < H ? tops[c] : Infinity;
+    const pat = top === Infinity ? null : LOOKS[surfs[c]] ? surfacePattern(ctx, surfs[c], frame) : dirt;
+    if (c > x0 && (pat !== runPat || top !== runTop)) {
+      if (runPat) {
+        if (runPat !== current) { current = runPat; runPat.setTransform?.(origin); ctx.fillStyle = runPat; }
+        ctx.fillRect(x0, runTop + 3, c - x0, H - runTop);
+      }
+      x0 = c;
+    }
+    if (c === x0) { runTop = top; runPat = pat; }
   }
 
   // Cliff faces next to pits and risers.
@@ -182,14 +192,23 @@ export function drawGround(ctx, run, pal, view, t = 0) {
     }
   }
 
-  // Surface band: 4 rows from the top, the last one ragged.
+  // Surface band: 4 rows from the top, the last one ragged. Same-coloured neighbours share a rect.
+  for (let c = 0; c < W; c++) hcol[c] = hash(camPxX + c);
+  const grassRows = [grass.top, grass.mid, grass.mid, grass.edge];
   for (let dy = 0; dy < 4; dy++) {
-    for (let c = 0; c < W; c++) {
-      const top = tops[c];
-      if (top >= H || (dy === 3 && hash(camPxX + c) > 0.55)) continue;
-      const look = LOOKS[surfs[c]];
-      ctx.fillStyle = look ? (surfs[c] === 'lava' && dy < 2 ? LAVA_TOP[frame][(hash(camPxX + c) > 0.5 ? dy : 1 - dy)] : look.rows[dy]) : [grass.top, grass.mid, grass.mid, grass.edge][dy];
-      ctx.fillRect(c, top + dy, 1, 1);
+    let x0 = 0, runTop = 0, runColor = null;
+    for (let c = 0; c <= W; c++) {
+      let color = null;
+      const top = c < W ? tops[c] : Infinity;
+      if (top < H && !(dy === 3 && hcol[c] > 0.55)) {
+        const look = LOOKS[surfs[c]];
+        color = look ? (surfs[c] === 'lava' && dy < 2 ? LAVA_TOP[frame][(hcol[c] > 0.5 ? dy : 1 - dy)] : look.rows[dy]) : grassRows[dy];
+      }
+      if (c > x0 && (color !== runColor || top !== runTop)) {
+        if (runColor) { ctx.fillStyle = runColor; ctx.fillRect(x0, runTop + dy, c - x0, 1); }
+        x0 = c;
+      }
+      if (c === x0) { runTop = top; runColor = color; }
     }
   }
   for (let c = 0; c < W; c++) {

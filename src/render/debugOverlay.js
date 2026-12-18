@@ -3,7 +3,11 @@
 
 import { groundAt } from '../game/terrain.js';
 
-export function drawDebug(ctx, run, view, alpha) {
+export function drawDebug(ctx, run, view, alpha, fps = 0) {
+  ctx.font = '8px monospace';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#000'; ctx.fillText(`${Math.round(fps)} FPS`, 3, 21);
+  ctx.fillStyle = '#00ff66'; ctx.fillText(`${Math.round(fps)} FPS`, 2, 20);
   ctx.lineWidth = 1;
   ctx.strokeStyle = '#00ff66';
   for (const b of run.world.bodies) {

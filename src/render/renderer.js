@@ -53,7 +53,7 @@ export function render(ctx, run, alpha, fx, mini = null) {
     ctx.fillRect(0, 0, view.W, view.H);
     ctx.globalAlpha = 1;
   }
-  if (fx.debug) drawDebug(ctx, run, view, alpha);
+  if (fx.debug) drawDebug(ctx, run, view, alpha, fx.fps);
 }
 
 function drawCar(ctx, run, sprites, view, alpha) {
@@ -74,14 +74,15 @@ function drawCar(ctx, run, sprites, view, alpha) {
 }
 
 function drawCoins(ctx, run, sprites, view, t) {
-  const { W } = view;
-  run.coins.forEach((c, i) => {
-    if (c.got) return;
+  const { W } = view, coins = run.coins;
+  for (let i = 0; i < coins.length; i++) {
+    const c = coins[i];
+    if (c.got) continue;
     const x = view.sx(c.x);
-    if (x < -8 || x > W + 8) return;
+    if (x < -8 || x > W + 8) continue;
     const frame = sprites.coin[Math.floor(t * 9 + i * 0.7) % sprites.coin.length];
     ctx.drawImage(frame, x - 6, view.sy(c.y) - 6 + Math.round(Math.sin(t * 3 + c.x)));
-  });
+  }
 }
 
 function drawPole(ctx, x, yTop, yBottom) {
