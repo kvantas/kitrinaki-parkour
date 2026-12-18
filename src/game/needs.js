@@ -54,3 +54,15 @@ export function gateAdvice(fail, save, carId) {
   if (have < fail.level) return { text: `Δεν έφτασες! Θέλει ${name} ${fail.level} (έχεις ${have}). Αναβάθμισε στο γκαράζ.`, garage: true };
   return { text: 'Κράτα γκάζι μέχρι τέρμα σε όλη τη φόρα πριν το άλμα!', garage: false };
 }
+
+// Hints for the contraptions that need a different driving style, while a level is new to the player.
+const TIPS = {
+  piston: 'Κόκκινο κουμπί: πέρνα από πάνω του αργά και θα σε πετάξει ψηλά!',
+  drawbridge: 'Πάτα τον διακόπτη για να βγει η γέφυρα!',
+  elevator: 'Ασανσέρ: σταμάτα πάνω του και περίμενε να ανέβει.',
+};
+export function contraptionTip(run) {
+  const x = run.car.chassis.x;
+  const o = run.objects.find(k => TIPS[k.def.type] && x > (k.def.button ?? k.def.x) - 35 && x < k.def.x + 2);
+  return o ? TIPS[o.def.type] : '';
+}

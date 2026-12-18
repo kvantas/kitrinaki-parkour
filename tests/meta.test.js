@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultSave } from '../src/core/save.js';
+import { missingNeeds } from '../src/game/needs.js';
 import { LOGIN_REWARDS, claimLogin, checkAchievements, nextGoal, nextCar, goalText, previousDay } from '../src/game/meta.js';
 import { ACHIEVEMENTS } from '../src/game/achievements.js';
 import { earn, STAR_BONUS } from '../src/game/progress.js';
@@ -131,6 +132,8 @@ test('nextGoal: a car can be next, secret cars only when unlocked, null when all
 // 2 levels with an unbroken streak. The selected car is always the newest paid car.
 // Two players: the upgrader greedily buys whatever nextGoal names (so it maxes a car before the next);
 // the collector buys the next car as soon as it can, and upgrades only up to level 2 meanwhile.
+// Both buy the engine level an upgrade gate needs (nextGoal names it first). `blocked` counts levels
+// reached without the Κιτρινάκι upgrade their gates need (the player would have to grind).
 const TRICKS = 25, MINI_COINS = 40;
 function simulate(collector = false) {
   const income = LEVEL_LIST.map(l => {
@@ -140,11 +143,12 @@ function simulate(collector = false) {
   const avg = income.reduce((a, b) => a + b) / income.length;
   const s = defaultSave();
   let day = 20260101, metaCoins = 0, sinceBuy = 0;
-  const out = { avg, worstUpgrade: 0, drySpell: 0, carsAtWorldEnd: [] };
+  const out = { avg, worstUpgrade: 0, drySpell: 0, carsAtWorldEnd: [], blocked: [] };
   const check = () => { for (const a of checkAchievements(s)) metaCoins += a.reward; };
   const paidCars = () => s.cars.owned.filter(id => CAR_LIST.find(c => c.id === id).price > 0).length;
 
   LEVEL_LIST.forEach((l, i) => {
+    if (missingNeeds(s, l).length) out.blocked.push(l.id);
     earn(s, income[i]);
     if (i % 4 === 3) { earn(s, MINI_COINS); s.stats.minis++; }
     s.levels[l.id] = { stars: 3, bestTime: 50, bestCoins: 1 };
@@ -162,7 +166,7 @@ function simulate(collector = false) {
       const car = nextCar(s);
       if (car && car.have >= car.price) return { car: CAR_LIST.find(c => c.name === car.label).id, price: car.price, short: 0 };
       const g = nextGoal(s);
-      return g?.stat && upgradeLevel(s, g.car, g.stat) < 2 ? g : null;
+      return g?.levelId || (g?.stat && upgradeLevel(s, g.car, g.stat) < 2) ? g : null;
     };
     for (let g = pick(); g && g.short === 0; g = pick()) {
       assert.ok((g.stat ? buyUpgrade(s, g.car, g.stat) : buyCar(s, g.car)).ok);
@@ -203,6 +207,11 @@ test('balance: the upgrader still gets the jeep in world 3 and 2 paid cars by wo
 
 test('balance: the collector has the jeep after world 1 and 4 paid cars by world 6', () => {
   assert.ok(col.carsAtWorldEnd[0] >= 1 && col.carsAtWorldEnd[5] >= 4, colNote);
+});
+
+test('balance: both players can afford every gate before they reach it', () => {
+  assert.deepEqual(sim.blocked, [], note);
+  assert.deepEqual(col.blocked, [], colNote);
 });
 
 test('balance: report', () => { console.log(`    ${note}\n    ${colNote}`); });

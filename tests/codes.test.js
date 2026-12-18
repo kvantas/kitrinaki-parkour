@@ -5,7 +5,7 @@ import { defaultSave } from '../src/core/save.js';
 import { levelCode, codeLevel, enterCode } from '../src/game/codes.js';
 import { isUnlocked, worldOpen } from '../src/game/progress.js';
 import { LEVEL_LIST, LEVELS } from '../src/levels/index.js';
-import { levelNeeds, missingNeeds, blockingNeed, gateTip, gateAdvice } from '../src/game/needs.js';
+import { levelNeeds, missingNeeds, blockingNeed, gateTip, gateAdvice, contraptionTip } from '../src/game/needs.js';
 import { nextGoal } from '../src/game/meta.js';
 import { Run } from '../src/game/run.js';
 import { CARS } from '../src/cars/specs.js';
@@ -85,4 +85,12 @@ test('needs: hint near a gate sign and advice after failing it', () => {
 test('needs: test gate levels report what they need', () => {
   assert.deepEqual(levelNeeds(LEVELS['t-gate']), { engine: 2 });
   assert.deepEqual(levelNeeds(LEVELS['t-gate-moon']), { engine: 3 });
+});
+
+test('needs: a hint before a launch button, a drawbridge button and an elevator', () => {
+  const at = (id, x) => contraptionTip(new Run(LEVELS[id], CARS.kitrinaki, { startX: x }));
+  assert.match(at('t-piston', 30), /Κόκκινο κουμπί/);
+  assert.equal(at('t-piston', 8), '');
+  assert.match(at('t-drawbridge', 20), /διακόπτη/);
+  assert.match(at('t-elevator', 30), /Ασανσέρ/);
 });

@@ -24,7 +24,7 @@ import * as fullscreen from './ui/fullscreen.js';
 import { fitScale, needsRotate } from './ui/layout.js';
 import { setupPedals, detectTouch } from './ui/touch.js';
 import { Tutorial, hintText, wantsTutorial } from './game/tutorial.js';
-import { gateTip, gateAdvice } from './game/needs.js';
+import { gateTip, gateAdvice, contraptionTip } from './game/needs.js';
 import { enterCode } from './game/codes.js';
 
 const canvas = document.getElementById('game');
@@ -372,7 +372,8 @@ function frame(now) {
     setText(coinsEl, hud ? hud.info : `● ${run.coinsCollected}/${run.coins.length}` + (run.bonus ? ` +${run.bonus}` : ''));
     setText(bigEl, hud?.big ?? '');
     const hint = tutorial && mode === 'play' && run.state === 'playing' ? tutorial.update(tutorialState()) : null;
-    const gate = !hint && !mini && mode === 'play' && run.state === 'playing' ? gateTip(run, save, carUsed) : '';
+    const live = !hint && !mini && mode === 'play' && run.state === 'playing';
+    const gate = live ? gateTip(run, save, carUsed) || (save.levels[levelId]?.stars ? '' : contraptionTip(run)) : '';
     setText(tipEl, hint ? hintText(hint, touch) : gate);
     for (const p of mini ? mini.popups : run.popups) {
       if (p.shown) continue;

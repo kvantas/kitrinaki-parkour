@@ -1,593 +1,240 @@
-// World 6: Volcano («Ηφαίστειο»). Red rock, lava pools, crumbling bridges, everything the game has.
+// World 6: Volcano («Ηφαίστειο»). Red rock, lava pools, crumbling bridges, lifts, launch buttons,
+// timed drawbridges and the engine gates. The finale of the game, so the hardest world.
 // Format: see world1.js; objects: src/game/objects.js. Lava pools always have a kicker before them.
+// The levels are built with a small track builder that keeps the running x, so contraptions and
+// coins sit exactly where the pieces are.
 
-export const WORLD6 = [
-  {
-    id: '6-1', name: 'Πρώτη λάβα',
-    start: { x: 0, y: 0 }, killY: -25, targetTime: 55, surface: 'rock',
-    pieces: [
-      { type: "flat", len: 50 },
-      { type: "hill", len: 30, height: 1.5 },
-      { type: "flat", len: 30 },
-      { type: "kicker", len: 8, rise: 1.2 },
-      { type: "lava", len: 5 },
-      { type: "landing", len: 14, drop: 1.2 },
-      { type: "flat", len: 40 },
-      { type: "bumps", len: 24, height: 0.25, count: 6 },
-      { type: "flat", len: 30 },
-      { type: "hill", len: 40, height: 2.5 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 10 },
-      { type: "kicker", len: 8, rise: 1.5 },
-      { type: "lava", len: 8 },
-      { type: "landing", len: 16, drop: 1.5 },
-      { type: "flat", len: 40 },
-      { type: "hill", len: 36, height: -1.5 },
-      { type: "flat", len: 30 },
-      { type: "kicker", len: 8, rise: 1.5 },
-      { type: "lava", len: 7, depth: 2 },
-      { type: "landing", len: 16, drop: 1.5 },
-      { type: "flat", len: 20 },
-      { type: "kicker", len: 8, rise: 1.5 },
-      { type: "lava", len: 10 },
-      { type: "landing", len: 16, drop: 1.5 },
-      { type: "flat", len: 40 },
-      { type: "bumps", len: 30, height: 0.3, count: 7 },
-      { type: "flat", len: 30 },
-      { type: "hill", len: 40, height: 2 },
-      { type: "flat", len: 100 },
-    ],
-    coins: [
-      { row: { x: 110, len: 20, count: 4, h: 1 } },
-      { x: 120, h: 2.2 },
-      { x: 124, h: 2.6 },
-      { x: 127, h: 2.2 },
-      { row: { x: 187, len: 20, count: 4, h: 1 } },
-      { row: { x: 247, len: 30, count: 4, h: 1 } },
-      { x: 323, h: 2.6 },
-      { x: 327, h: 3 },
-      { x: 331, h: 2.6 },
-      { x: 460, h: 2.4 },
-      { x: 464, h: 2.8 },
-      { x: 468, h: 2.4 },
-      { x: 512, h: 2.8 },
-      { x: 517, h: 3.2 },
-      { x: 522, h: 2.8 },
-      { row: { x: 560, len: 40, count: 6, h: 1 } },
-      { row: { x: 650, len: 30, count: 4, h: 1.2 } },
-      { x: 618, h: 5 },
-    ],
-    checkpoints: [301],
-  },
-  {
-    id: '6-2', name: 'Γέφυρες φωτιάς',
-    start: { x: 0, y: 0 }, killY: -30, targetTime: 68, surface: 'rock',
-    pieces: [
-      { type: "flat", len: 50 },
-      { type: "hill", len: 30, height: 2 },
-      { type: "flat", len: 25 },
-      { type: "gap", len: 14 },
-      { type: "flat", len: 30 },
-      { type: "bumps", len: 24, height: 0.3, count: 6 },
-      { type: "flat", len: 20 },
-      { type: "kicker", len: 8, rise: 1.5 },
-      { type: "lava", len: 9 },
-      { type: "landing", len: 16, drop: 1.5 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 10 },
-      { type: "gap", len: 24 },
-      { type: "flat", len: 30 },
-      { type: "hill", len: 40, height: 3 },
-      { type: "flat", len: 20 },
-      { type: "kicker", len: 10, rise: 2.2 },
-      { type: "lava", len: 12 },
-      { type: "landing", len: 18, drop: 2.2 },
-      { type: "flat", len: 30 },
-      { type: "gap", len: 18 },
-      { type: "flat", len: 10 },
-      { type: "gap", len: 18 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 10 },
-      { type: "kicker", len: 10, rise: 2 },
-      { type: "lava", len: 10, depth: 2.2 },
-      { type: "landing", len: 18, drop: 2 },
-      { type: "flat", len: 15 },
-      { type: "gap", len: 30 },
-      { type: "flat", len: 30 },
-      { type: "steps", len: 20, rise: 2.4, count: 14 },
-      { type: "flat", len: 20 },
-      { type: "slope", len: 30, rise: -2.4 },
-      { type: "flat", len: 20 },
-      { type: "bumps", len: 30, height: 0.35, count: 8 },
-      { type: "flat", len: 100 },
-    ],
-    objects: [
-      { type: "bridge", len: 14, x: 105 },
-      { type: "bridge", len: 24, delay: 0.5, x: 266 },
-      { type: "bridge", len: 18, delay: 0.4, x: 450 },
-      { type: "bridge", len: 18, delay: 0.3, x: 478 },
-      { type: "bridge", len: 30, delay: 0.3, x: 589 },
-    ],
-    coins: [
-      { row: { x: 105, len: 14, count: 4, h: 1.2 } },
-      { row: { x: 268, len: 20, count: 5, h: 1.2 } },
-      { row: { x: 450, len: 18, count: 4, h: 1.2 } },
-      { row: { x: 478, len: 18, count: 4, h: 1.2 } },
-      { row: { x: 589, len: 30, count: 6, h: 1.2 } },
-      { x: 205, h: 2.6 },
-      { x: 210, h: 3 },
-      { x: 215, h: 2.6 },
-      { x: 394, h: 3 },
-      { x: 400, h: 3.6 },
-      { x: 406, h: 3 },
-      { x: 550, h: 3 },
-      { x: 555, h: 3.4 },
-      { x: 560, h: 3 },
-      { row: { x: 253, len: 30, count: 5, h: 1 } },
-      { row: { x: 646, len: 30, count: 5, h: 2 } },
-    ],
-    checkpoints: [256, 526],
-  },
-  {
-    id: '6-3', name: 'Ατμοί και ελατήρια',
-    start: { x: 0, y: 0 }, killY: -30, targetTime: 62, surface: 'rock',
-    pieces: [
-      { type: "flat", len: 50 },
-      { type: "flat", len: 20 },
-      { type: "kicker", len: 8, rise: 1.5 },
-      { type: "lava", len: 18 },
-      { type: "landing", len: 18, drop: 1.5 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 20 },
-      { type: "gap", len: 8, rise: 2 },
-      { type: "flat", len: 35 },
-      { type: "flat", len: 10 },
-      { type: "steps", len: 24, rise: 3.6, count: 20 },
-      { type: "flat", len: 45 },
-      { type: "kicker", len: 10, rise: 2.4 },
-      { type: "lava", len: 10 },
-      { type: "landing", len: 16, drop: 2.4 },
-      { type: "flat", len: 25 },
-      { type: "flat", len: 20 },
-      { type: "gap", len: 8, rise: 2 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 20 },
-      { type: "gap", len: 8, rise: 3 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 10 },
-      { type: "flat", len: 20 },
-      { type: "kicker", len: 8, rise: 1.8 },
-      { type: "lava", len: 26 },
-      { type: "landing", len: 20, drop: 1.8 },
-      { type: "flat", len: 30 },
-      { type: "steps", len: 24, rise: -3.6, count: 20 },
-      { type: "flat", len: 20 },
-      { type: "bumps", len: 30, height: 0.35, count: 8 },
-      { type: "flat", len: 30 },
-      { type: "hill", len: 40, height: 3 },
-      { type: "flat", len: 100 },
-    ],
-    objects: [
-      { type: "boost", len: 14, accel: 14, maxSpeed: 30, x: 50 },
-      { type: "boost", len: 18, accel: 16, maxSpeed: 34, x: 473 },
-      { type: "spring", speed: 10, x: 156 },
-      { type: "spring", speed: 10, x: 359 },
-      { type: "spring", speed: 11, x: 417 },
-    ],
-    coins: [
-      { x: 88, h: 3 },
-      { x: 96, h: 3.8 },
-      { x: 104, h: 3 },
-      { x: 166, h: 4.2 },
-      { x: 369, h: 4.2 },
-      { x: 427, h: 5.5 },
-      { x: 300, h: 3 },
-      { x: 306, h: 3.6 },
-      { x: 312, h: 3 },
-      { x: 518, h: 4 },
-      { x: 525, h: 4.8 },
-      { x: 533, h: 4 },
-      { row: { x: 221, len: 20, count: 5, h: 1 } },
-      { row: { x: 563, len: 40, count: 6, h: 1 } },
-    ],
-    checkpoints: [207, 463],
-  },
-  {
-    id: '6-4', name: 'Ο κρατήρας',
-    start: { x: 0, y: 0 }, killY: -30, targetTime: 67, surface: 'rock',
-    pieces: [
-      { type: "flat", len: 50 },
-      { type: "hill", len: 30, height: 2 },
-      { type: "flat", len: 40 },
-      { type: "loop", radius: 3.5 },
-      { type: "flat", len: 40 },
-      { type: "kicker", len: 10, rise: 2 },
-      { type: "lava", len: 12 },
-      { type: "landing", len: 18, drop: 2 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 10 },
-      { type: "loop", radius: 4 },
-      { type: "flat", len: 20 },
-      { type: "kicker", len: 10, rise: 2.4 },
-      { type: "lava", len: 14, depth: 2 },
-      { type: "landing", len: 18, drop: 2.4 },
-      { type: "flat", len: 15 },
-      { type: "loop", radius: 4.5 },
-      { type: "flat", len: 40 },
-      { type: "hill", len: 40, height: 3.5 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 10 },
-      { type: "kicker", len: 10, rise: 2.4 },
-      { type: "lava", len: 12 },
-      { type: "landing", len: 16, drop: 2.4 },
-      { type: "flat", len: 10 },
-      { type: "loop", radius: 3.5 },
-      { type: "flat", len: 10 },
-      { type: "kicker", len: 10, rise: 2.4 },
-      { type: "lava", len: 14 },
-      { type: "landing", len: 18, drop: 2.4 },
-      { type: "flat", len: 30 },
-      { type: "bumps", len: 30, height: 0.35, count: 8 },
-      { type: "flat", len: 30 },
-      { type: "kicker", len: 12, rise: 3.2 },
-      { type: "gap", len: 20, rise: -3 },
-      { type: "landing", len: 24, drop: 5 },
-      { type: "flat", len: 100 },
-    ],
-    coins: [
-      { x: 120, h: 1 },
-      { x: 244, h: 1 },
-      { x: 325, h: 1 },
-      { x: 497, h: 1 },
-      { x: 112, h: 1 },
-      { x: 132, h: 1 },
-      { x: 178, h: 2.8 },
-      { x: 183, h: 3.4 },
-      { x: 188, h: 2.8 },
-      { x: 282, h: 2.8 },
-      { x: 287, h: 3.4 },
-      { x: 292, h: 2.8 },
-      { x: 463, h: 2.8 },
-      { x: 468, h: 3.4 },
-      { x: 473, h: 2.8 },
-      { x: 525, h: 2.8 },
-      { x: 530, h: 3.4 },
-      { x: 535, h: 2.8 },
-      { x: 325, h: 8 },
-      { x: 244, h: 8 },
-      { x: 659, h: 4 },
-      { x: 667, h: 4.5 },
-      { x: 675, h: 4 },
-      { row: { x: 713, len: 30, count: 5, h: 1.2 } },
-    ],
-    checkpoints: [234, 439],
-  },
-  {
-    id: '6-5', name: 'Τραμπάλες και λάβα',
-    start: { x: 0, y: 0 }, killY: -30, targetTime: 58, surface: 'rock',
-    pieces: [
-      { type: "flat", len: 50 },
-      { type: "flat", len: 40 },
-      { type: "kicker", len: 10, rise: 2 },
-      { type: "lava", len: 14 },
-      { type: "landing", len: 18, drop: 2 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 20 },
-      { type: "flat", len: 26 },
-      { type: "flat", len: 20 },
-      { type: "kicker", len: 10, rise: 2.4 },
-      { type: "lava", len: 16, depth: 2.2 },
-      { type: "landing", len: 20, drop: 2.4 },
-      { type: "flat", len: 30 },
-      { type: "hill", len: 40, height: 3 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 26 },
-      { type: "flat", len: 26 },
-      { type: "flat", len: 20 },
-      { type: "kicker", len: 10, rise: 2.4 },
-      { type: "lava", len: 15 },
-      { type: "landing", len: 20, drop: 2.4 },
-      { type: "flat", len: 30 },
-      { type: "bumps", len: 30, height: 0.4, count: 8 },
-      { type: "flat", len: 30 },
-      { type: "kicker", len: 10, rise: 2.4 },
-      { type: "lava", len: 18, depth: 2.4 },
-      { type: "landing", len: 20, drop: 2.4 },
-      { type: "flat", len: 100 },
-    ],
-    objects: [
-      { type: "seesaw", len: 12, height: 1.2, x: 50 },
-      { type: "seesaw", len: 12, height: 1.5, x: 162 },
-      { type: "seesaw", len: 14, height: 1.5, x: 212 },
-      { type: "seesaw", len: 10, height: 1, x: 404 },
-      { type: "seesaw", len: 12, height: 1.4, x: 430 },
-    ],
-    coins: [
-      { x: 56, h: 3.4 },
-      { x: 168, h: 3.4 },
-      { x: 218, h: 3.4 },
-      { x: 410, h: 3.4 },
-      { x: 436, h: 3.4 },
-      { x: 104, h: 3 },
-      { x: 109, h: 3.6 },
-      { x: 114, h: 3 },
-      { x: 272, h: 3 },
-      { x: 277, h: 3.6 },
-      { x: 282, h: 3 },
-      { x: 490, h: 3 },
-      { x: 495, h: 3.6 },
-      { x: 500, h: 3 },
-      { x: 625, h: 3 },
-      { x: 630, h: 3.6 },
-      { x: 635, h: 3 },
-      { row: { x: 70, len: 16, count: 4, h: 1 } },
-      { row: { x: 328, len: 30, count: 5, h: 1.2 } },
-      { row: { x: 651, len: 30, count: 5, h: 1 } },
-    ],
-    checkpoints: [192, 456],
-  },
-  {
-    id: '6-6', name: 'Ιπτάμενες πέτρες',
-    start: { x: 0, y: 0 }, killY: -30, targetTime: 70, surface: 'rock',
-    pieces: [
-      { type: "flat", len: 50 },
-      { type: "gap", len: 14 },
-      { type: "flat", len: 30 },
-      { type: "hill", len: 30, height: 2 },
-      { type: "flat", len: 20 },
-      { type: "kicker", len: 10, rise: 2.2 },
-      { type: "lava", len: 13 },
-      { type: "landing", len: 18, drop: 2.2 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 10 },
-      { type: "gap", len: 22, rise: 1 },
-      { type: "flat", len: 30 },
-      { type: "gap", len: 24 },
-      { type: "flat", len: 20 },
-      { type: "kicker", len: 10, rise: 2.4 },
-      { type: "lava", len: 15, depth: 2 },
-      { type: "landing", len: 20, drop: 2.4 },
-      { type: "flat", len: 30 },
-      { type: "gap", len: 22, rise: 1 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 10 },
-      { type: "gap", len: 30 },
-      { type: "flat", len: 20 },
-      { type: "kicker", len: 10, rise: 2.4 },
-      { type: "lava", len: 15 },
-      { type: "landing", len: 20, drop: 2.4 },
-      { type: "flat", len: 30 },
-      { type: "bumps", len: 30, height: 0.35, count: 8 },
-      { type: "flat", len: 100 },
-    ],
-    objects: [
-      { type: "platform", w: 11, y: 0, dx: 3, period: 6, x: 50 },
-      { type: "platform", w: 22, y: 0, dy: 1, period: 7, phase: 0.5, x: 225 },
-      { type: "platform", w: 21, y: 1, dx: 3, period: 7, x: 277 },
-      { type: "platform", w: 22, y: 1, dy: 1, period: 8, phase: 0.5, x: 396 },
-      { type: "platform", w: 27, y: 2, dx: 3, period: 8, x: 458 },
-    ],
-    coins: [
-      { row: { x: 52, len: 10, count: 3, h: 1.2 } },
-      { row: { x: 227, len: 10, count: 3, h: 1.2 } },
-      { row: { x: 279, len: 10, count: 3, h: 1.2 } },
-      { row: { x: 398, len: 10, count: 3, h: 1.2 } },
-      { row: { x: 460, len: 10, count: 3, h: 1.2 } },
-      { x: 158, h: 3 },
-      { x: 163, h: 3.6 },
-      { x: 168, h: 3 },
-      { x: 335, h: 3 },
-      { x: 340, h: 3.6 },
-      { x: 345, h: 3 },
-      { x: 522, h: 3 },
-      { x: 527, h: 3.6 },
-      { x: 532, h: 3 },
-      { x: 408, h: 4.5 },
-      { row: { x: 568, len: 30, count: 5, h: 1 } },
-      { row: { x: 70, len: 30, count: 5, h: 1 } },
-    ],
-    checkpoints: [215, 448],
-  },
-  {
-    id: '6-7', name: 'Δρόμος της φωτιάς',
-    start: { x: 0, y: 0 }, killY: -35, targetTime: 84, surface: 'rock',
-    pieces: [
-      { type: "flat", len: 50 },
-      { type: "flat", len: 20 },
-      { type: "kicker", len: 10, rise: 2.4 },
-      { type: "lava", len: 16 },
-      { type: "landing", len: 20, drop: 2.4 },
-      { type: "flat", len: 25 },
-      { type: "loop", radius: 4 },
-      { type: "flat", len: 30 },
-      { type: "gap", len: 20 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 10 },
-      { type: "kicker", len: 10, rise: 2.4 },
-      { type: "lava", len: 14, depth: 2 },
-      { type: "landing", len: 18, drop: 2.4 },
-      { type: "flat", len: 10 },
-      { type: "kicker", len: 10, rise: 2.4 },
-      { type: "lava", len: 14 },
-      { type: "landing", len: 18, drop: 2.4 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 20 },
-      { type: "gap", len: 8, rise: 2.5 },
-      { type: "flat", len: 30 },
-      { type: "steps", len: 20, rise: 3, count: 16 },
-      { type: "flat", len: 40 },
-      { type: "flat", len: 10 },
-      { type: "gap", len: 24, rise: 1 },
-      { type: "flat", len: 30 },
-      { type: "loop", radius: 4.5 },
-      { type: "flat", len: 40 },
-      { type: "kicker", len: 12, rise: 3 },
-      { type: "lava", len: 20, depth: 2.5 },
-      { type: "landing", len: 22, drop: 3 },
-      { type: "flat", len: 30 },
-      { type: "bumps", len: 30, height: 0.4, count: 8 },
-      { type: "flat", len: 30 },
-      { type: "gap", len: 26 },
-      { type: "flat", len: 20 },
-      { type: "flat", len: 10 },
-      { type: "flat", len: 24 },
-      { type: "kicker", len: 12, rise: 3 },
-      { type: "gap", len: 36, rise: -2 },
-      { type: "landing", len: 24, drop: 5 },
-      { type: "flat", len: 100 },
-    ],
-    objects: [
-      { type: "boost", len: 14, accel: 14, maxSpeed: 30, x: 50 },
-      { type: "boost", len: 18, accel: 16, maxSpeed: 34, x: 815 },
-      { type: "bridge", len: 20, delay: 0.4, x: 175 },
-      { type: "bridge", len: 26, delay: 0.3, x: 759 },
-      { type: "seesaw", len: 12, height: 1.5, x: 359 },
-      { type: "spring", speed: 10, x: 401 },
-      { type: "platform", w: 24, y: 5.5, dy: 1, period: 7, phase: 0.5, x: 517 },
-    ],
-    coins: [
-      { row: { x: 50, len: 20, count: 4, h: 1 } },
-      { x: 86, h: 3 },
-      { x: 92, h: 3.6 },
-      { x: 98, h: 3 },
-      { x: 251, h: 3 },
-      { x: 257, h: 3.6 },
-      { x: 263, h: 3 },
-      { x: 303, h: 3 },
-      { x: 309, h: 3.6 },
-      { x: 315, h: 3 },
-      { x: 631, h: 3 },
-      { x: 637, h: 3.6 },
-      { x: 643, h: 3 },
-      { x: 141, h: 8 },
-      { row: { x: 175, len: 20, count: 4, h: 1.2 } },
-      { row: { x: 759, len: 26, count: 5, h: 1.2 } },
-      { x: 411, h: 4.5 },
-      { row: { x: 451, len: 18, count: 4, h: 1 } },
-      { x: 571, h: 8 },
-      { row: { x: 520, len: 18, count: 4, h: 1.2 } },
-      { x: 859, h: 4 },
-      { x: 869, h: 5 },
-      { x: 879, h: 4.5 },
-      { row: { x: 919, len: 40, count: 6, h: 1 } },
-    ],
-    checkpoints: [225, 507, 805],
-  },
-  {
-    id: '6-8', name: 'Το Μεγάλο Ηφαίστειο',
-    start: { x: 0, y: 0 }, killY: -35, targetTime: 120, surface: 'rock',
-    pieces: [
-      { type: "flat", len: 50 },
-      { type: "hill", len: 30, height: 2 },
-      { type: "flat", len: 20 },
-      { type: "loop", radius: 4 },
-      { type: "flat", len: 30 },
-      { type: "kicker", len: 10, rise: 2.2 },
-      { type: "lava", len: 12 },
-      { type: "landing", len: 18, drop: 2.2 },
-      { type: "flat", len: 14 },
-      { type: "kicker", len: 10, rise: 2.4 },
-      { type: "lava", len: 14 },
-      { type: "landing", len: 18, drop: 2.4 },
-      { type: "flat", len: 14 },
-      { type: "kicker", len: 10, rise: 2.6 },
-      { type: "lava", len: 16, depth: 2 },
-      { type: "landing", len: 20, drop: 2.6 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 10 },
-      { type: "flat", len: 20 },
-      { type: "slope", len: 60, rise: 12 },
-      { type: "flat", len: 20 },
-      { type: "bumps", len: 30, height: 0.35, count: 8 },
-      { type: "flat", len: 15 },
-      { type: "gap", len: 22 },
-      { type: "flat", len: 25 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 30 },
-      { type: "kicker", len: 10, rise: 2.4 },
-      { type: "lava", len: 15 },
-      { type: "landing", len: 20, drop: 2.4 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 10 },
-      { type: "gap", len: 26, rise: 1 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 20 },
-      { type: "gap", len: 8, rise: 3 },
-      { type: "flat", len: 25 },
-      { type: "steps", len: 30, rise: 4.5, count: 20 },
-      { type: "flat", len: 20 },
-      { type: "loop", radius: 4.5 },
-      { type: "flat", len: 30 },
-      { type: "kicker", len: 12, rise: 3 },
-      { type: "lava", len: 22, depth: 2.5 },
-      { type: "landing", len: 24, drop: 3 },
-      { type: "flat", len: 20 },
-      { type: "slope", len: 50, rise: 10 },
-      { type: "flat", len: 20 },
-      { type: "gap", len: 30 },
-      { type: "flat", len: 25 },
-      { type: "kicker", len: 10, rise: 2.6 },
-      { type: "lava", len: 18, depth: 2.5 },
-      { type: "landing", len: 22, drop: 2.6 },
-      { type: "flat", len: 30 },
-      { type: "loop", radius: 5 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 20 },
-      { type: "flat", len: 30 },
-      { type: "kicker", len: 14, rise: 3.5 },
-      { type: "gap", len: 40, rise: -4 },
-      { type: "landing", len: 44, drop: 8 },
-      { type: "flat", len: 30 },
-      { type: "flat", len: 70 },
-    ],
-    objects: [
-      { type: "boost", len: 14, accel: 14, maxSpeed: 30, x: 330 },
-      { type: "boost", len: 14, accel: 14, maxSpeed: 30, x: 938 },
-      { type: "boost", len: 22, accel: 18, maxSpeed: 38, x: 1197 },
-      { type: "bridge", len: 22, delay: 0.4, x: 475 },
-      { type: "bridge", len: 30, delay: 0.3, x: 1008 },
-      { type: "seesaw", len: 12, height: 1.3, x: 522 },
-      { type: "seesaw", len: 12, height: 1.6, x: 552 },
-      { type: "platform", w: 26, y: 12, dy: 1, period: 8, phase: 0.55, x: 667 },
-      { type: "spring", speed: 11, x: 735 },
-    ],
-    coins: [
-      { x: 149, h: 3 },
-      { x: 155, h: 3.8 },
-      { x: 161, h: 3 },
-      { x: 203, h: 3 },
-      { x: 209, h: 3.8 },
-      { x: 259, h: 3 },
-      { x: 265, h: 3.8 },
-      { x: 271, h: 3 },
-      { x: 597, h: 3 },
-      { x: 603, h: 3.8 },
-      { x: 875, h: 3 },
-      { x: 881, h: 3.8 },
-      { x: 887, h: 3 },
-      { x: 1078, h: 3 },
-      { x: 1084, h: 3.8 },
-      { x: 1090, h: 3 },
-      { x: 100, h: 8 },
-      { x: 826, h: 8 },
-      { x: 1143, h: 8 },
-      { row: { x: 350, len: 40, count: 6, h: 1 } },
-      { row: { x: 475, len: 22, count: 4, h: 1.2 } },
-      { x: 528, h: 3.5 },
-      { x: 558, h: 3.5 },
-      { row: { x: 670, len: 22, count: 4, h: 1.2 } },
-      { x: 745, h: 5 },
-      { row: { x: 780, len: 26, count: 5, h: 1 } },
-      { row: { x: 1008, len: 30, count: 5, h: 1.2 } },
-      { x: 1251, h: 5 },
-      { x: 1261, h: 6.5 },
-      { x: 1271, h: 7 },
-      { x: 1281, h: 6 },
-      { x: 1291, h: 4.5 },
-      { row: { x: 1355, len: 50, count: 8, h: 1 } },
-    ],
-    checkpoints: [320, 657, 1177],
-  },
-];
+import { jumpGate } from './gates.js';
+
+function track() {
+  const t = {
+    pieces: [], objects: [], coins: [], checkpoints: [], x: 0, y: 0, run: 0, fl: 0,
+    add(...ps) {
+      for (const p of ps) {
+        t.pieces.push(p); t.x += p.len ?? 4; t.fl = p.type === 'flat' ? t.fl + p.len : 0; t.run = p.type === 'flat' || p.type === 'bumps' || p.type === 'hill' ? t.run + p.len : 0;
+        t.y += p.type === 'kicker' || p.type === 'slope' || p.type === 'steps' || p.type === 'gap' ? (p.rise ?? 0) : p.type === 'landing' ? -p.drop : 0;
+      }
+      return t;
+    },
+    flat(len) { return t.add({ type: 'flat', len }); },
+    obj(o) { t.objects.push(o); return t; },
+    coin(dx, h) { t.coins.push({ x: Math.round(t.x + dx), h }); return t; },
+    row(dx, len, count, h) { t.coins.push({ row: { x: Math.round(t.x + dx), len, count, h } }); return t; },
+    cp(dx = 0) { t.checkpoints.push(Math.round(t.x + dx)); return t; },
+    // kicker + lava pool + landing; coins arc over the pool (`hi` = high, risky line)
+    lava(rise, len, { depth, hi = 0, boost = 0 } = {}) {
+      const kl = rise > 2.8 ? 12 : rise > 1.6 ? 10 : 8;
+      if (boost) t.obj({ type: 'boost', len: boost, accel: 16, maxSpeed: 32, x: t.x - 4 - boost });
+      t.add({ type: 'kicker', len: kl, rise });
+      const at = t.x;
+      t.add(depth ? { type: 'lava', len, depth } : { type: 'lava', len }, { type: 'landing', len: Math.round(12 + rise * 3), drop: rise });
+      if (hi) { t.coins.push({ x: Math.round(at + len / 2 - 3), h: hi - 0.6 }, { x: Math.round(at + len / 2), h: hi }, { x: Math.round(at + len / 2 + 3), h: hi - 0.6 }); }
+      return t;
+    },
+    // lift in a pit; the car rides up `rise` m and drives off
+    lift(rise, w = 6, o = {}) {
+      if (t.run < 40) { const n = 40 - t.run; t.add({ type: 'bumps', len: Math.round(n * 0.5), height: 0.3, count: Math.round(n / 8) }).flat(n - Math.round(n * 0.5)); } // room to slow down before the pit
+      t.obj({ type: 'elevator', x: t.x, w, ...o }).add({ type: 'gap', len: w, rise });
+      return t;
+    },
+    // launch button: slab in a 6.5 m pit in front of a wall (rise 4 with default speed, 3 with speed 10)
+    piston(rise = 4) {
+      if (t.run < 40) t.flat(40 - t.run); // the bot needs a straight to slow down on
+      t.obj({ type: 'piston', x: t.x, ...(rise === 3 ? { speed: 10 } : {}) }).add({ type: 'gap', len: 6.5, rise });
+      return t;
+    },
+    // drawbridge over a level pit, the button `back` m before it (on the flat run before the pit)
+    draw(len, { back = 28, time = 1.2, open = 0 } = {}) {
+      if (t.fl < len + 6) t.flat(len + 6 - t.fl); // the retracted plate lies on the flat before the pit
+      t.obj({ type: 'drawbridge', x: t.x, len, button: t.x - Math.min(back, t.fl - 3), time, open }).add({ type: 'gap', len });
+      return t;
+    },
+    // ferry over a level pit: a platform of w m that glides dx m (pit = w + dx)
+    ferry(w, dx, period = 7, phase = 0) {
+      t.obj({ type: 'platform', w, y: t.y, dx, period, phase, x: t.x }).add({ type: 'gap', len: w + dx });
+      return t;
+    },
+    // lift-platform in a pit whose far side is `rise` higher
+    rise(len, rise, period = 7, phase = 0.5) {
+      t.obj({ type: 'platform', w: len, y: t.y, dy: rise, period, phase, x: t.x }).add({ type: 'gap', len, rise });
+      return t;
+    },
+    // engine gate: flat run-up, kicker and pit; its sign sits at the start of the run-up
+    gate(level) {
+      const g = jumpGate(level, { surface: 'rock' });
+      t.obj(g.gate(t.x));
+      t.coin(140 + g.gap / 2, 6.5); // high over the pit
+      t.add(...g.pieces);
+      return t;
+    },
+    done(def) { return { start: { x: 0, y: 0 }, surface: 'rock', ...def, pieces: t.pieces, objects: t.objects, coins: t.coins, checkpoints: t.checkpoints }; },
+  };
+  return t;
+}
+
+const lv1 = () => {
+  const t = track();
+  t.flat(40).add({ type: 'hill', len: 30, height: 1.5 }).row(-40, 40, 5, 1).flat(20);
+  t.lava(1.2, 5, { hi: 3 }).flat(20);
+  t.add({ type: 'bumps', len: 24, height: 0.25, count: 6 }).flat(14);
+  t.lava(1.5, 8, { hi: 3.2 }).flat(26).cp(-13);
+  t.row(0, 18, 4, 1).flat(30);
+  t.lift(4).coin(-3, 4.5).flat(30);
+  t.lava(1.5, 7, { depth: 2, hi: 3.2 }).flat(14);
+  t.lava(1.5, 10, { hi: 3.6 }).flat(30);
+  t.row(0, 20, 4, 1).flat(30).add({ type: 'hill', len: 40, height: -1.5 }).flat(20);
+  t.draw(12, { back: 28 }).coin(-6, 2).flat(30);
+  t.row(0, 20, 4, 1).add({ type: 'bumps', len: 30, height: 0.3, count: 7 }).flat(20);
+  t.add({ type: 'hill', len: 40, height: 2 }).flat(80);
+  return t.done({ id: '6-1', name: 'Πρώτη λάβα', killY: -25, targetTime: 57 });
+};
+
+const lv2 = () => {
+  const t = track();
+  t.flat(40).add({ type: 'hill', len: 30, height: 2 }).flat(20);
+  t.obj({ type: 'bridge', len: 14, x: t.x }).add({ type: 'gap', len: 14 }).row(-14, 14, 4, 1.2).flat(25);
+  t.lava(1.8, 9, { hi: 3.4 }).flat(20);
+  t.draw(20, { back: 30, time: 1.6, open: 4.5 }).row(-8, 16, 4, 1.2).flat(14);
+  t.obj({ type: 'bridge', len: 24, delay: 0.5, x: t.x }).add({ type: 'gap', len: 24 }).row(-24, 24, 5, 1.2).flat(25).cp();
+  t.add({ type: 'hill', len: 36, height: 3 }).flat(14);
+  t.lava(2.2, 12, { hi: 4 }).flat(14);
+  t.piston(4).flat(24);
+  t.obj({ type: 'bridge', len: 18, delay: 0.35, x: t.x }).add({ type: 'gap', len: 18 }).flat(8);
+  t.obj({ type: 'bridge', len: 18, delay: 0.3, x: t.x }).add({ type: 'gap', len: 18 }).row(-40, 36, 6, 1.2).flat(25);
+  t.draw(26, { back: 30, time: 2, open: 4.5 }).row(-10, 20, 4, 1.2).flat(14);
+  t.lava(2, 10, { depth: 2.2, hi: 3.8 }).flat(20);
+  t.lift(5).coin(-3, 5).flat(12);
+  t.obj({ type: 'bridge', len: 30, delay: 0.3, x: t.x }).add({ type: 'gap', len: 30 }).row(-30, 30, 6, 1.2).flat(25);
+  t.add({ type: 'bumps', len: 30, height: 0.35, count: 8 }).flat(80);
+  return t.done({ id: '6-2', name: 'Γέφυρες φωτιάς', killY: -30, targetTime: 71 });
+};
+
+const lv3 = () => {
+  const t = track();
+  t.obj({ type: 'boost', len: 14, accel: 14, maxSpeed: 30, x: 30 });
+  t.flat(50).lava(1.8, 16, { hi: 4.5 }).flat(24).row(-20, 18, 4, 1);
+  t.obj({ type: 'spring', speed: 10, x: t.x }).add({ type: 'gap', len: 8, rise: 3 }).coin(-4, 5.5).flat(30);
+  t.piston(4).coin(-3, 5).flat(30);
+  t.add({ type: 'steps', len: 24, rise: 3.6, count: 14 }).flat(20).row(-20, 20, 4, 1);
+  t.gate(3).flat(30);
+  t.lava(2.4, 10, { hi: 4.4 }).flat(14);
+  t.obj({ type: 'spring', speed: 11, x: t.x }).add({ type: 'gap', len: 8, rise: 3 }).coin(-4, 6).flat(26);
+  t.lift(7, 7).coin(-3, 5).flat(24);
+  t.cp(-10);
+  t.lava(1.8, 26, { hi: 5, boost: 18 }).flat(24);
+  t.add({ type: 'steps', len: 24, rise: -3.6, count: 14 }).flat(20);
+  t.add({ type: 'bumps', len: 30, height: 0.35, count: 8 }).flat(30);
+  t.add({ type: 'hill', len: 40, height: 3 }).flat(80);
+  return t.done({ id: '6-3', name: 'Ατμοί και ελατήρια', killY: -30, targetTime: 73 });
+};
+
+const lv4 = () => {
+  const t = track();
+  t.flat(40).add({ type: 'hill', len: 30, height: 2 }).flat(30);
+  t.add({ type: 'loop', radius: 3.5 }).row(-2, 10, 3, 1.5).flat(25);
+  t.lava(2, 12, { hi: 4 }).flat(18);
+  t.lift(6).coin(-3, 5.5).flat(14);
+  t.add({ type: 'loop', radius: 4 }).flat(14);
+  t.lava(2.4, 14, { depth: 2, hi: 4.4 }).flat(12);
+  t.add({ type: 'loop', radius: 4.5 }).flat(20);
+  t.piston(4).coin(-3, 5.5).flat(24);
+  t.add({ type: 'hill', len: 40, height: 3.5 }).flat(16);
+  t.lava(2.4, 12, { hi: 4.2 }).flat(8);
+  t.add({ type: 'loop', radius: 3.5 }).flat(8);
+  t.lava(2.4, 14, { hi: 4.4 }).flat(24).cp(-12);
+  t.lift(8, 7, { speed: 3 }).coin(-3, 6).flat(30);
+  t.draw(14, { back: 28, time: 1.6, open: 4 }).flat(20);
+  t.add({ type: 'bumps', len: 30, height: 0.35, count: 8 }).flat(20);
+  t.add({ type: 'kicker', len: 12, rise: 3.2 }).add({ type: 'gap', len: 20, rise: -3 }).coin(-8, 7).add({ type: 'landing', len: 24, drop: 5 }).row(8, 30, 5, 1.2).flat(80);
+  return t.done({ id: '6-4', name: 'Ο κρατήρας', killY: -30, targetTime: 85 });
+};
+
+const lv5 = () => {
+  const t = track();
+  t.obj({ type: 'seesaw', len: 12, height: 1.2, x: 40 });
+  t.flat(40).coin(8, 3.4).flat(40).lava(2, 14, { hi: 4.4 }).flat(18);
+  t.piston(3).coin(-3, 4).flat(26);
+  t.obj({ type: 'seesaw', len: 12, height: 1.5, x: t.x }).flat(40).coin(-24, 3.4);
+  t.lava(2.4, 16, { depth: 2.2, hi: 4.6 }).flat(14).cp(-6);
+  t.obj({ type: 'seesaw', len: 14, height: 1.5, x: t.x }).flat(40).coin(-26, 3.4);
+  t.add({ type: 'hill', len: 40, height: 3 }).flat(16);
+  t.lava(2.4, 15, { hi: 4.4 }).flat(10);
+  t.obj({ type: 'seesaw', len: 10, height: 1, x: t.x }).flat(18).obj({ type: 'seesaw', len: 12, height: 1.4, x: t.x }).flat(30).coin(-8, 3.4);
+  t.piston(4).coin(-3, 5.5).flat(24);
+  t.draw(14, { back: 28, time: 1.6, open: 4 }).coin(-7, 2).flat(24);
+  t.add({ type: 'bumps', len: 30, height: 0.4, count: 8 }).flat(40);
+  t.lava(2.4, 18, { depth: 2.4, hi: 5 }).flat(80);
+  return t.done({ id: '6-5', name: 'Τραμπάλες και λάβα', killY: -30, targetTime: 62 });
+};
+
+const lv6 = () => {
+  const t = track();
+  t.flat(40).ferry(11, 3, 6).row(-14, 12, 3, 1.2).flat(20);
+  t.add({ type: 'hill', len: 30, height: 2 }).flat(14);
+  t.lava(2.2, 13, { hi: 4 }).flat(14);
+  t.rise(22, 1, 7).row(-22, 20, 4, 1.2).flat(14).cp();
+  t.gate(3).flat(20);
+  t.draw(24, { back: 30, time: 2, open: 5 }).row(-10, 20, 4, 1.2).flat(14);
+  t.lava(2.4, 15, { depth: 2, hi: 4.6 }).flat(16);
+  t.lift(6).coin(-3, 5.5).flat(14);
+  t.ferry(27, 3, 8, 0.5).row(-30, 28, 5, 1.2).flat(20);
+  t.rise(22, 1, 8).flat(40);
+  t.lava(2.4, 15, { hi: 4.6 }).flat(20);
+  t.add({ type: 'bumps', len: 30, height: 0.35, count: 8 }).flat(80);
+  return t.done({ id: '6-6', name: 'Ιπτάμενες πέτρες', killY: -30, targetTime: 80 });
+};
+
+const lv7 = () => {
+  const t = track();
+  t.obj({ type: 'boost', len: 14, accel: 14, maxSpeed: 30, x: 30 });
+  t.flat(50).lava(2.4, 16, { hi: 4.6 }).flat(16);
+  t.add({ type: 'loop', radius: 4 }).flat(16);
+  t.draw(20, { back: 28, time: 1.8, open: 4.5 }).row(-10, 20, 4, 1.2).flat(14);
+  t.lava(2.4, 14, { depth: 2, hi: 4.4 }).flat(8);
+  t.lava(2.4, 14, { hi: 4.4 }).flat(16);
+  t.lift(7, 7).coin(-3, 6).flat(16);
+  t.piston(4).coin(-3, 5.5).flat(14);
+  t.obj({ type: 'bridge', len: 20, delay: 0.4, x: t.x }).add({ type: 'gap', len: 20 }).row(-20, 20, 4, 1.2).flat(14);
+  t.obj({ type: 'seesaw', len: 12, height: 1.5, x: t.x }).flat(30).coin(-22, 3.5);
+  t.flat(20).cp(-8);
+  t.add({ type: 'steps', len: 20, rise: 3, count: 12 }).flat(14);
+  t.rise(24, 1, 7).row(-24, 22, 4, 1.2).flat(14);
+  t.add({ type: 'loop', radius: 4.5 }).flat(24);
+  t.lava(3, 20, { depth: 2.5, hi: 5.2 }).flat(14);
+  t.draw(26, { back: 32, time: 2, open: 5 }).row(-10, 22, 4, 1.2).flat(14);
+  t.piston(3).coin(-3, 4.5).flat(20);
+  t.add({ type: 'bumps', len: 30, height: 0.4, count: 8 }).flat(20);
+  t.obj({ type: 'boost', len: 18, accel: 16, maxSpeed: 34, x: t.x - 6 });
+  t.add({ type: 'kicker', len: 12, rise: 3 }).add({ type: 'gap', len: 36, rise: -2 }).coin(-16, 7).add({ type: 'landing', len: 24, drop: 5 }).row(8, 40, 6, 1).flat(80);
+  return t.done({ id: '6-7', name: 'Δρόμος της φωτιάς', killY: -35, targetTime: 107 });
+};
+
+const lv8 = () => {
+  const t = track();
+  t.flat(40).add({ type: 'hill', len: 30, height: 2 }).flat(14);
+  t.add({ type: 'loop', radius: 4 }).flat(18);
+  t.lava(2.2, 12, { hi: 4.2 }).flat(10);
+  t.lava(2.4, 14, { hi: 4.4 }).flat(10);
+  t.lava(2.6, 16, { depth: 2, hi: 4.8 }).flat(14);
+  t.lift(6).coin(-3, 5.5).flat(14).cp();
+  t.draw(22, { back: 30, time: 2, open: 4.5 }).row(-10, 20, 4, 1.2).flat(12);
+  t.piston(4).coin(-3, 5.5).flat(18);
+  t.obj({ type: 'bridge', len: 22, delay: 0.4, x: t.x }).add({ type: 'gap', len: 22 }).row(-22, 22, 4, 1.2).flat(10);
+  t.obj({ type: 'seesaw', len: 12, height: 1.3, x: t.x }).flat(14).obj({ type: 'seesaw', len: 12, height: 1.6, x: t.x }).flat(24).coin(-20, 3.5).coin(-6, 3.5);
+  t.add({ type: 'slope', len: 60, rise: 12 }).flat(8);
+  t.rise(26, 1, 8).row(-26, 24, 4, 1.2).flat(14);
+  t.lift(6).coin(-3, 5.5).flat(14);
+  t.add({ type: 'loop', radius: 4.5 }).flat(20);
+  t.lava(3, 22, { depth: 2.5, hi: 5.4, boost: 16 }).flat(14);
+  t.draw(18, { back: 30, time: 1.6, open: 3.8 }).row(-8, 16, 3, 1.2).flat(12);
+  t.piston(3).coin(-3, 4.5).flat(18);
+  t.add({ type: 'steps', len: 30, rise: 4.5, count: 20 }).flat(14);
+  t.gate(3).flat(16).cp(-8);
+  t.add({ type: 'loop', radius: 5 }).flat(20);
+  t.lava(2.6, 18, { depth: 2.5, hi: 5 }).flat(20);
+  t.obj({ type: 'boost', len: 22, accel: 18, maxSpeed: 38, x: t.x });
+  t.flat(40).add({ type: 'kicker', len: 14, rise: 3.5 }).add({ type: 'gap', len: 40, rise: -4 }).coin(-20, 7).coin(-14, 7.5).add({ type: 'landing', len: 44, drop: 8 }).row(10, 50, 8, 1).flat(70);
+  return t.done({ id: '6-8', name: 'Το Μεγάλο Ηφαίστειο', killY: -35, targetTime: 140 });
+};
+
+export const WORLD6 = [lv1(), lv2(), lv3(), lv4(), lv5(), lv6(), lv7(), lv8()];

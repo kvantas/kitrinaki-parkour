@@ -18,7 +18,7 @@
 //       car has been off it for `hold` s
 //   { type: 'piston',   x, w = 4, speed = 11, stroke = 1, delay = 0.35 }
 //       launch button: a slab filling a pit at ground height; `delay` s after both wheels are on it,
-//       it shoots up `stroke` m and stops at `speed` m/s, so the car flies on upwards (h = v²/2g)
+//       the car is thrown straight up at `speed` m/s (h = v²/2g) and the slab shoots up `stroke` m
 //   { type: 'drawbridge', x, len, button, time = 1.2, open = 0 }
 //       a road plate that slides out across a level pit (x … x+len) once a wheel presses the button
 //       at x = button; with open > 0 it slides back `open` s after it is fully out
@@ -205,7 +205,7 @@ class Piston {
     this.body = world.createBody({ type: 'kinematic', x: d.x + w / 2, y: this.y0, userData: { kind: 'piston', w } });
     slab(world, this.body, w / 2, 'metal');
     this.state = 'ready'; // 'ready' | 'armed' | 'firing' | 'up' | 'back'
-    this.h = 0; this.vel = 0; this.timer = 0;
+    this.h = 0; this.timer = 0;
   }
 
   update(dt, run) {
@@ -217,11 +217,19 @@ class Piston {
       }
     } else if (this.state === 'armed') {
       this.timer += dt;
-      if (this.timer >= delay) { this.state = 'firing'; this.vel = 0; run.events.push({ type: 'piston', x: b.x, y: b.y }); }
+      if (this.timer >= delay) {
+        this.state = 'firing';
+        run.events.push({ type: 'piston', x: b.x, y: b.y });
+        // The whole car leaves level at `speed`, like off a spring pad: a pushing slab would pitch a
+        // tall or softly sprung car and each car (and suspension upgrade) would fly differently.
+        if (car.state === 'driving' && car.wheels.some(w => touches(w.body, b))) {
+          for (const body of car.bodies) body.vy = Math.max(body.vy, speed);
+          car.chassis.w = 0;
+        }
+      }
     } else if (this.state === 'firing') {
-      // Constant acceleration that reaches `speed` after `stroke` m (a = v²/2s), then a dead stop.
-      this.vel = Math.min(speed, this.vel + (speed * speed / (2 * stroke)) * dt);
-      this.h = Math.min(stroke, this.h + this.vel * dt);
+      // The slab follows the car up at the same speed (so it is seen to push) and stops after `stroke` m.
+      this.h = Math.min(stroke, this.h + speed * dt);
       if (this.h >= stroke) { this.state = 'up'; this.timer = 0; }
     } else if (this.state === 'up') {
       this.timer += dt;

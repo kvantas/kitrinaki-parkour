@@ -14,12 +14,13 @@ export const CRUISE = 18.5; // m/s ≈ 67 km/h, the starter car's top speed is 1
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
-// Surface angle under the wheels from their contact normals (segment → wheel).
+// Surface angle under the wheels from their contact normals (contact normals point from body A
+// to body B, so the sign depends on which side the wheel is: terrain, lifts and plates differ).
 function surfaceAngle(car) {
   let nx = 0, ny = 0;
   for (const w of car.wheels) {
     for (const k of w.body.contacts) {
-      const s = k.shapeA.type === 'segment' ? 1 : -1;
+      const s = k.bodyB === w.body ? 1 : -1;
       nx += s * k.nx; ny += s * k.ny;
     }
   }
@@ -31,7 +32,7 @@ function surfaceAngle(car) {
 // level with the ground. Horizontal ferries are always level, so the bot just
 // drives on. Returns { gas, brake } while a lift is ahead, else null.
 const CRAWL = 4; // m/s
-const PISTON_SPEED = 3; // m/s across a launch button: forward drift that carries it onto the ledge
+const PISTON_SPEED = 4; // m/s across a launch button: forward drift that carries it onto the ledge
 
 const hold = (car, v) => ({ gas: car.forwardSpeed < v, brake: car.forwardSpeed > v + 0.4 });
 

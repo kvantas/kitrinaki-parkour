@@ -23,7 +23,9 @@ for (const car of CAR_LIST) {
       assert.ok(m.flip > 1.2 && m.flip < 4, `backflip takes ${m.flip}s`);
     });
 
-    test(`${car.id} (${label}): the bot finishes every level of world 1`, () => {
+    // World 1 has long pits and engine gates, so a stock car need not get through all of it (the
+    // Κιτρινάκι at each world's upgrade level is checked in levels.test.js); a maxed car of any kind must.
+    if (label === 'maxed') test(`${car.id} (${label}): the bot finishes every level of world 1`, () => {
       for (const level of worldLevels(1)) {
         const run = playLevel(level, spec);
         assert.equal(run.state, 'finished', `${level.id} ended ${run.state} at x=${run.car.chassis.x.toFixed(0)}`);

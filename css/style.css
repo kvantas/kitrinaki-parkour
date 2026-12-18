@@ -153,6 +153,7 @@ body {
 #stage[data-mode="login"] :is(#hud, #help, #pause, #tools, #tip),
 #stage[data-mode="trophies"] :is(#hud, #help, #pause, #tools, #tip),
 #stage[data-mode="worlds"] :is(#hud, #help, #pause, #tools, #tip),
+#stage[data-mode="codes"] :is(#hud, #help, #pause, #tools, #tip),
 #stage[data-mode="levels"] :is(#hud, #help, #pause, #tools, #tip),
 #stage[data-mode="settings"] :is(#hud, #help, #pause, #tools, #tip) { display: none; }
 #stage[data-mode="paused"] :is(#help, #pause), #stage[data-mode="lost"] #pause, #stage[data-mode="results"] #pause { display: none; }
@@ -432,5 +433,5 @@ body.portrait.touch #rotate { display: flex; }
 .keypad { display: grid; grid-template-columns: repeat(3, 2.6em); gap: 0.25em; justify-content: center; }
 .keypad button.key { padding: 0.15em 0; font-size: 0.9em; min-width: 0; }
 .known { display: grid; grid-template-columns: repeat(2, auto); gap: 0.1em 0.8em; max-height: 11em; font-size: 0.75em; text-align: left; }
-.known b { color: #7a5a2a; margin-right: 0.3em; }
+.known b { color: #ffd21f; margin-right: 0.3em; }
 #codes .sub { margin: 0.2em 0; font-size: 0.85em; }

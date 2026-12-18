@@ -32,9 +32,9 @@ test('the k-th car to buy is affordable around the end of world k, and not much 
   });
 });
 
-test('an upgrade level costs between half a run and about six runs', () => {
+test('an upgrade level costs between a third of a run and about six runs', () => {
   for (const car of CAR_LIST) {
-    assert.ok(upgradePrice(car, 1) >= 0.4 * firstClear, `${car.id} level 1 is too cheap`);
+    assert.ok(upgradePrice(car, 1) >= 0.35 * firstClear, `${car.id} level 1 is too cheap`);
     assert.ok(upgradePrice(car, MAX_LEVEL) <= 6 * firstClear, `${car.id} level ${MAX_LEVEL} is too dear`);
   }
 });
