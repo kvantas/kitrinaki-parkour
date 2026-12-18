@@ -7,7 +7,7 @@ import { buildTerrain, surfaceAt } from '../src/game/terrain.js';
 import { mulberry32 } from '../src/core/rng.js';
 import { CARS } from '../src/cars/specs.js';
 import { LEVELS } from '../src/levels/index.js';
-import { defaultSave, normalize, migrate, load, save as store } from '../src/core/save.js';
+import { defaultSave, normalize, migrate, load, save as store, VERSION } from '../src/core/save.js';
 import { Recorder, Replay, offerGhost, GhostRace } from '../src/minigames/ghost.js';
 import { LongJump, LIP_X } from '../src/minigames/longjump.js';
 import { CoinRush } from '../src/minigames/coinrush.js';
@@ -265,10 +265,10 @@ test('economy: a very good run of each mini-game stays under 150 coins', () => {
   }
 });
 
-test('save: v1 saves migrate to v3 with empty mini-game data', () => {
+test('save: v1 saves migrate to the current version with empty mini-game data', () => {
   const v1 = { version: 1, coins: 70, levels: {}, cars: { owned: ['kitrinaki'], selected: 'kitrinaki' } };
   const d = migrate(v1);
-  assert.equal(d.version, 3);
+  assert.equal(d.version, VERSION);
   assert.deepEqual(normalize(d).minigames, defaultSave().minigames);
   assert.equal(normalize(d).coins, 70);
   const storage = { data: JSON.stringify(v1), getItem() { return this.data; }, setItem(k, v) { this.data = v; } };

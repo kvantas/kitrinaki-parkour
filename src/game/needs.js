@@ -1,0 +1,56 @@
+// Upgrade gates (objects.js 'gate', levels/gates.js): what a level needs, and the Greek hints.
+// Gates are calibrated for the Κιτρινάκι, so the requirement is always stated for it; other cars
+// pass when they are fast enough (the hint says so). Pure functions over the save and run.
+
+import { upgradeLevel } from './shop.js';
+import { LEVEL_LIST } from '../levels/index.js';
+import { isUnlocked } from './progress.js';
+
+export const NEED_NAMES = { engine: 'Μηχανή', grip: 'Λάστιχα' };
+export const GATE_CAR = 'kitrinaki';
+const SIGN_AHEAD = 45;   // m before the sign the hint appears
+const SIGN_AFTER = 30;   // m after it the hint goes
+
+// Highest level each stat needs in a level: { engine?: n }.
+export function levelNeeds(def) {
+  const out = {};
+  for (const o of def.objects ?? []) if (o.type === 'gate') out[o.need] = Math.max(out[o.need] ?? 0, o.level);
+  return out;
+}
+
+export const needText = needs => Object.entries(needs).map(([k, v]) => `${NEED_NAMES[k]} ${v}`).join(', ');
+
+// Needs the Κιτρινάκι does not meet yet: [{ stat, level, have }].
+export const missingNeeds = (save, def) => Object.entries(levelNeeds(def))
+  .map(([stat, level]) => ({ stat, level, have: upgradeLevel(save, GATE_CAR, stat) }))
+  .filter(n => n.have < n.level);
+
+// The first unlocked, unfinished level whose gates the Κιτρινάκι cannot pass yet → { level, stat, need, have } or null.
+export function blockingNeed(save, list = LEVEL_LIST) {
+  for (const l of list) {
+    if (save.levels[l.id]?.stars || !isUnlocked(save, l.id, list)) continue;
+    const m = missingNeeds(save, l)[0];
+    if (m) return { levelId: l.id, stat: m.stat, need: m.level, have: m.have };
+  }
+  return null;
+}
+
+// Tip line while driving towards a gate sign ('' when none is near).
+export function gateTip(run, save, carId) {
+  const x = run.car.chassis.x;
+  const gate = run.objects.find(o => o.def.type === 'gate' && x > o.def.x - SIGN_AHEAD && x < o.def.x + SIGN_AFTER);
+  if (!gate) return '';
+  const { need, level } = gate.def, name = NEED_NAMES[need];
+  if (carId !== GATE_CAR) return `Μεγάλο άλμα: θέλει γρήγορο αμάξι (Κιτρινάκι με ${name} ${level})`;
+  const have = upgradeLevel(save, GATE_CAR, need);
+  return have >= level ? `Μεγάλο άλμα! Γκάζι μέχρι τέρμα (${name} ${level} ✔)` : `Μεγάλο άλμα: θέλει ${name} ${level} — έχεις ${have}`;
+}
+
+// Line for the «Έχασες!» panel after failing at a gate → { text, garage } (garage: an upgrade is missing).
+export function gateAdvice(fail, save, carId) {
+  if (!fail) return null;
+  const name = NEED_NAMES[fail.need], have = upgradeLevel(save, GATE_CAR, fail.need);
+  if (carId !== GATE_CAR) return { text: `Δεν έφτασες! Δοκίμασε το Κιτρινάκι με ${name} ${fail.level} ή πιο γρήγορο αμάξι.`, garage: true };
+  if (have < fail.level) return { text: `Δεν έφτασες! Θέλει ${name} ${fail.level} (έχεις ${have}). Αναβάθμισε στο γκαράζ.`, garage: true };
+  return { text: 'Κράτα γκάζι μέχρι τέρμα σε όλη τη φόρα πριν το άλμα!', garage: false };
+}

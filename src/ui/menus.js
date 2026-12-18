@@ -10,6 +10,9 @@ import { LEVEL_LIST } from '../levels/index.js';
 import { MINIGAMES } from '../minigames/index.js';
 import { ACHIEVEMENTS } from '../game/achievements.js';
 import { nextGoal, goalText, nextCar, carText, isDone } from '../game/meta.js';
+import { levelCode } from '../game/codes.js';
+import { missingNeeds, levelNeeds, needText, GATE_CAR } from '../game/needs.js';
+import { CARS } from '../cars/specs.js';
 
 export const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
@@ -30,6 +33,7 @@ const swatch = world => {
 const VOLUMES = [['master', 'Ήχος γενικά'], ['music', 'Μουσική'], ['sfx', 'Εφέ']];
 const ARROWS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
 const WALLET = new Set(['title', 'worlds', 'levels', 'paused', 'settings', 'minis', 'ghosts']);
+const DIGIT_KEYS = Object.fromEntries([...'0123456789'].flatMap(d => [[`Digit${d}`, ['digit', d]], [`Numpad${d}`, ['digit', d]]]));
 
 // name → { back: action for Esc, keys: hotkeys, html(ctx, data), first: id to focus at first }
 const SCREENS = {
@@ -105,7 +109,23 @@ const SCREENS = {
       const { got, max } = worldStars(save, w.id);
       const info = open ? `★ ${got}/${max}` : has ? '🔒' : 'Σύντομα';
       return btn('world', `${swatch(w.id)}<b>${w.name}</b><span>${info}</span>`, { arg: w.id, disabled: !open, cls: 'card' });
-    }).join('')}</div><div class="row">${btn('title', 'Πίσω')}</div></div>`,
+    }).join('')}</div><div class="row">${btn('title', 'Πίσω')}${btn('codes', 'Κωδικός πίστας')}</div></div>`,
+  },
+
+  codes: {
+    back: 'worlds', keys: { ...DIGIT_KEYS, Backspace: 'codeDel', NumpadEnter: 'codeOk' },
+    html: ({ save }, { code = '', msg = '', ok = false }) => {
+      const boxes = [0, 1, 2, 3].map(i => `<i class="digit${i === code.length ? ' cur' : ''}">${code[i] ?? ''}</i>`).join('');
+      const keys = [...'123456789'].map(d => btn('digit', d, { arg: d, cls: 'key' })).join('') +
+        btn('codeDel', '⌫', { cls: 'key', hint: 'Σβήσιμο' }) + btn('digit', '0', { arg: '0', cls: 'key' }) + btn('codeOk', 'OK', { cls: 'key', disabled: code.length < 4 });
+      const known = LEVEL_LIST.slice(1).filter(l => isUnlocked(save, l.id)).map(l => `<span><b>${l.id}</b> ${levelCode(l.id)}</span>`).join('');
+      return `<div class="panel menu" id="codes"><h2>Κωδικός πίστας</h2>
+        <div class="ccols"><div><div class="digits">${boxes}</div><p class="tip${ok ? '' : ' far'}">${msg || 'Γράψε τον κωδικό μιας πίστας: ανοίγει αυτή και όλες πριν από αυτή.'}</p>
+        <div class="keypad">${keys}</div></div>
+        <div><p class="sub">Οι κωδικοί σου</p><div class="known scroll">${known || '<span>Τερμάτισε πίστες για να πάρεις κωδικούς.</span>'}</div></div></div>
+        <div class="row">${btn('worlds', 'Πίσω')}</div></div>`;
+    },
+    first: () => 'digit',
   },
 
   levels: {
@@ -114,9 +134,11 @@ const SCREENS = {
       const w = WORLDS.find(x => x.id === world);
       const cells = worldLevels(world).map(l => {
         const rec = save.levels[l.id], open = isUnlocked(save, l.id);
-        const n = l.id.split('-')[1];
+        const n = l.id.split('-')[1], needs = levelNeeds(l), missing = missingNeeds(save, l).length > 0;
         const info = open ? `<span class="st">${stars(rec?.stars ?? 0)}</span><span>${rec?.bestTime ? fmt(rec.bestTime) : '–'}</span>` : '<span>🔒</span>';
-        return btn('level', `<b>${n}</b>${info}`, { arg: l.id, disabled: !open, cls: 'card lvl', hint: l.name });
+        const badge = needs.engine ? `<em class="need${missing ? ' miss' : ''}">⚙${needs.engine}</em>` : '';
+        const hint = needs.engine ? `${l.name} · θέλει ${needText(needs)} στο ${CARS[GATE_CAR].name}${missing ? ' (δεν την έχεις ακόμα)' : ' ✔'}` : l.name;
+        return btn('level', `<b>${n}</b>${badge}${info}`, { arg: l.id, disabled: !open, cls: 'card lvl', hint });
       });
       return `<div class="panel menu"><h2>${w.name}</h2><div class="grid lvls">${cells.join('')}</div>
         <p class="hint">&nbsp;</p><div class="row">${btn('worlds', 'Πίσω')}${btn('garage', 'Γκαράζ')}</div></div>`;
@@ -138,11 +160,12 @@ const SCREENS = {
 
   results: {
     back: 'levels', keys: { KeyR: 'again', KeyN: 'next' },
-    html: ({ save }, { r, rec, hasNext, total }) => `<div class="panel menu" id="finished"><h1>Τερματισμός!</h1>
+    html: ({ save }, { r, rec, hasNext, total, nextId }) => `<div class="panel menu" id="finished"><h1>Τερματισμός!</h1>
       <div id="stars">${[0, 1, 2].map(i => `<span class="${i < r.stars ? 'on' : 'off'}" style="animation-delay:${0.3 + i * 0.4}s">★</span>`).join('')}</div>
       <p id="results">Χρόνος ${fmt(r.time)} (στόχος ${fmt(r.targetTime)})${rec.newBestTime ? ' <em>Νέο ρεκόρ!</em>' : ''}<br>
         Νομίσματα ${r.collected}/${r.total} · Μπόνους +${r.bonus}<br>
         Κέρδισες <em>● ${rec.earned}</em> · Σύνολο ● ${total}</p>
+      ${nextId ? `<p class="code">Κωδικός για την πίστα ${nextId}: <b>${levelCode(nextId)}</b></p>` : ''}
       ${goalLine(save)}
       <div class="row">${btn('again', 'Ξανά')}${btn('levels', 'Πίστες')}${btn('next', 'Επόμενη', { disabled: !hasNext })}</div></div>`,
     first: ({ hasNext }) => (hasNext ? 'next' : 'again'),
@@ -150,8 +173,8 @@ const SCREENS = {
 
   lost: {
     back: 'levels', keys: { KeyC: 'checkpoint' },
-    html: (_, { hasCheckpoint }) => `<div class="panel menu" id="lost"><h1>Έχασες!</h1><div class="row">
-      ${btn('again', 'Ξανά <small>(Enter)</small>')}${hasCheckpoint ? btn('checkpoint', 'Από τη σημαία <small>(C)</small>') : ''}${btn('levels', 'Πίστες')}</div></div>`,
+    html: (_, { hasCheckpoint, advice }) => `<div class="panel menu" id="lost"><h1>Έχασες!</h1>${advice ? `<p class="tip">${advice.text}</p>` : ''}<div class="row">
+      ${btn('again', 'Ξανά <small>(Enter)</small>')}${hasCheckpoint ? btn('checkpoint', 'Από τη σημαία <small>(C)</small>') : ''}${advice?.garage ? btn('garage', 'Γκαράζ') : btn('levels', 'Πίστες')}</div></div>`,
   },
 
   settings: {
@@ -257,8 +280,9 @@ export class Menus {
     if (!this.name) return false;
     const screen = SCREENS[this.name];
     if (screen.keys?.[code]) {
-      const b = this.root.querySelector(`[data-act="${screen.keys[code]}"]`);
-      if (!b?.disabled) this.onAction(screen.keys[code], '');
+      const [act, arg] = [].concat(screen.keys[code], '');
+      const b = this.root.querySelector(`[data-act="${act}"]`);
+      if (!b?.disabled) this.onAction(act, arg);
     } else if (ARROWS[code]) this.move(...ARROWS[code]);
     else if (code === 'Enter' || code === 'Space') { this.focused()?.click(); }
     else if (code === 'Escape' && screen.back) this.onAction(screen.back, '');

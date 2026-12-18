@@ -4,13 +4,14 @@
 export const KEY = 'kitrinaki.save';
 export const BACKUP_KEY = 'kitrinaki.save.bak';
 const OLD_AUDIO_KEY = 'kitrinaki.audio'; // settings from before the save existed
-export const VERSION = 3;
+export const VERSION = 4;
 
 // MIGRATIONS[v](data) turns a version-v save into version v+1.
 export const MIGRATIONS = {
   0: data => data, // v0 = unversioned; the shape is the same, validation fills the rest
   1: data => ({ ...data, minigames: defaultMinigames() }), // v2 adds the mini-games
   2: data => ({ ...data, meta: defaultMeta() }),                      // v3 adds login streak and achievements
+  3: data => ({ ...data, codeUnlock: null }),                         // v4 adds level codes
 };
 
 export const MAX_GHOSTS = 60;
@@ -39,6 +40,7 @@ export function defaultSave() {
     stats: { runs: 0, finishes: 0, explosions: 0, flips: 0, coinsEarned: 0, distance: 0, perfects: 0, bestFlip: 0, frontFlips: 0, dailies: 0, minis: 0 },
     minigames: defaultMinigames(),
     meta: defaultMeta(),
+    codeUnlock: null, // id of the furthest level opened with a code (it and every level before it are open)
   };
 }
 
@@ -129,6 +131,7 @@ export function normalize(raw) {
   for (const k of Object.keys(d.stats)) d.stats[k] = num(st[k], 0);
   d.minigames = normalizeMinigames(raw.minigames);
   d.meta = normalizeMeta(raw.meta);
+  d.codeUnlock = typeof raw.codeUnlock === 'string' ? raw.codeUnlock : null;
   return d;
 }
 

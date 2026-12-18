@@ -12,6 +12,19 @@
 //       pushes the car forward (m/s²) while a wheel is on it, up to maxSpeed (m/s)
 //   { type: 'spring',   x, len = 2, speed = 12 }
 //       launches the car: sets its speed away from the ground to `speed` (m/s)
+//   { type: 'elevator', x, w = 6, rise = (ledge − edge), wait = 0.4, speed = 2.5, hold = 1.2 }
+//       lift in a pit (a 'gap' piece of length w whose far side is higher): waits level with the
+//       near edge, goes up `rise` m once the car has been on it `wait` s, comes back down after the
+//       car has been off it for `hold` s
+//   { type: 'piston',   x, w = 4, speed = 11, stroke = 1, delay = 0.35 }
+//       launch button: a slab filling a pit at ground height; `delay` s after both wheels are on it,
+//       it shoots up `stroke` m and stops at `speed` m/s, so the car flies on upwards (h = v²/2g)
+//   { type: 'drawbridge', x, len, button, time = 1.2, open = 0 }
+//       a road plate that slides out across a level pit (x … x+len) once a wheel presses the button
+//       at x = button; with open > 0 it slides back `open` s after it is fully out
+//   { type: 'gate',     x, need: 'engine' | 'grip', level, len = 60 }
+//       upgrade sign: the obstacle in the next `len` m needs that upgrade on the Κιτρινάκι
+//       (tests/levels.test.js proves level passes and level − 1 fails). No physics.
 
 import { Polygon } from '../physics/shapes.js';
 import { GROUND, CAR } from './layers.js';
@@ -25,6 +38,10 @@ const slab = (world, body, hw, surface, extra = {}) =>
   world.addShape(body, Polygon.box(hw, THICK / 2, { ...surfaceOpts(surface), category: GROUND, mask: GROUND | CAR, ...extra }));
 
 const carOn = body => body.contacts.some(c => c.bodyA.userData?.car || c.bodyB.userData?.car);
+const touches = (a, b) => a.contacts.some(c => c.bodyA === b || c.bodyB === b);
+
+// Kinematic body: the velocity that puts it exactly at (x, y) at the end of this step.
+const moveTo = (b, x, y, dt) => { b.vx = (x - b.x) / dt; b.vy = (y - b.y) / dt; };
 
 // x-range test for the car's wheels that touch something.
 const wheelsIn = (car, x0, x1) => car.wheels.filter(w => w.body.contacts.length && w.body.x >= x0 && w.body.x <= x1);
@@ -32,6 +49,7 @@ const wheelsIn = (car, x0, x1) => car.wheels.filter(w => w.body.contacts.length 
 class Platform {
   constructor(world, d) {
     this.d = { w: 6, dx: 0, dy: 0, period: 4, phase: 0, surface: 'metal', ...d };
+    this.vertical = !!this.d.dy; // a lift (the bot waits for it), not a ferry
     const { x, y, w } = this.d;
     this.x0 = x + w / 2; this.y0 = y - THICK / 2;
     this.body = world.createBody({ type: 'kinematic', x: this.x0, y: this.y0, userData: { kind: 'platform', w } });
@@ -143,6 +161,127 @@ class Spring {
   }
 }
 
+// Lift that waits at the bottom of a shaft and only moves while it is used.
+class Elevator {
+  constructor(world, terrain, d) {
+    const top = groundAt(terrain, d.x - 0.05).y, w = d.w ?? 6;
+    const rise = d.rise ?? groundAt(terrain, d.x + w + 0.05).y - top;
+    this.d = { wait: 0.4, speed: 2.5, hold: 1.2, ...d, w, rise };
+    this.vertical = true;
+    this.y0 = top - THICK / 2;
+    this.body = world.createBody({ type: 'kinematic', x: d.x + w / 2, y: this.y0, userData: { kind: 'elevator', w, rise } });
+    slab(world, this.body, w / 2, 'metal');
+    this.state = 'down'; // 'down' | 'up' | 'top' | 'return'
+    this.h = 0; this.timer = 0;
+  }
+
+  update(dt, run) {
+    const { rise, speed, wait, hold } = this.d, on = carOn(this.body);
+    // Gentle start and stop: speed limited by √(2·a·distance) at both ends.
+    const v = dist => Math.min(speed, 0.4 + Math.sqrt(2 * 3 * Math.max(0, dist)));
+    if (this.state === 'down') {
+      this.timer = on ? this.timer + dt : 0;
+      if (this.timer >= wait) { this.state = 'up'; run.events.push({ type: 'lift', x: this.body.x, y: this.body.y }); }
+    } else if (this.state === 'up') {
+      this.h = Math.min(rise, this.h + v(Math.min(this.h, rise - this.h)) * dt);
+      if (this.h >= rise) { this.state = 'top'; this.timer = 0; }
+    } else if (this.state === 'top') {
+      this.timer = on ? 0 : this.timer + dt;
+      if (this.timer >= hold) this.state = 'return';
+    } else {
+      this.h = Math.max(0, this.h - v(Math.min(this.h, rise - this.h)) * dt);
+      if (this.h <= 0) { this.state = 'down'; this.timer = 0; }
+    }
+    moveTo(this.body, this.body.x, this.y0 + this.h, dt);
+  }
+}
+
+// Launch button: a slab in a pit that throws the car straight up.
+class Piston {
+  constructor(world, terrain, d) {
+    this.d = { w: 4, speed: 11, stroke: 1, delay: 0.35, ...d };
+    const top = groundAt(terrain, d.x - 0.05).y, { w } = this.d;
+    this.y0 = top - THICK / 2;
+    this.body = world.createBody({ type: 'kinematic', x: d.x + w / 2, y: this.y0, userData: { kind: 'piston', w } });
+    slab(world, this.body, w / 2, 'metal');
+    this.state = 'ready'; // 'ready' | 'armed' | 'firing' | 'up' | 'back'
+    this.h = 0; this.vel = 0; this.timer = 0;
+  }
+
+  update(dt, run) {
+    const { speed, stroke, delay } = this.d, car = run.car, b = this.body;
+    if (this.state === 'ready') {
+      if (car.state === 'driving' && car.wheels.every(w => touches(w.body, b))) {
+        this.state = 'armed'; this.timer = 0;
+        run.events.push({ type: 'click', x: b.x, y: b.y });
+      }
+    } else if (this.state === 'armed') {
+      this.timer += dt;
+      if (this.timer >= delay) { this.state = 'firing'; this.vel = 0; run.events.push({ type: 'piston', x: b.x, y: b.y }); }
+    } else if (this.state === 'firing') {
+      // Constant acceleration that reaches `speed` after `stroke` m (a = v²/2s), then a dead stop.
+      this.vel = Math.min(speed, this.vel + (speed * speed / (2 * stroke)) * dt);
+      this.h = Math.min(stroke, this.h + this.vel * dt);
+      if (this.h >= stroke) { this.state = 'up'; this.timer = 0; }
+    } else if (this.state === 'up') {
+      this.timer += dt;
+      if (this.timer >= 0.6) this.state = 'back';
+    } else {
+      this.h = Math.max(0, this.h - 1.5 * dt);
+      if (this.h <= 0) this.state = 'ready';
+    }
+    moveTo(b, b.x, this.y0 + this.h, dt);
+  }
+}
+
+// Road plate that slides out over a pit when its button is pressed.
+class Drawbridge {
+  constructor(world, terrain, d) {
+    this.d = { time: 1.2, open: 0, ...d };
+    const top = groundAt(terrain, d.x - 0.05).y, w = d.len + 0.6;
+    this.y = top - THICK / 2;
+    this.x0 = d.x - w / 2;            // pulled in: flush with the road before the pit
+    this.x1 = d.x + d.len / 2;        // out: 0.3 m onto both edges
+    this.body = world.createBody({ type: 'kinematic', x: this.x0, y: this.y, userData: { kind: 'drawbridge', w } });
+    slab(world, this.body, w / 2, 'metal');
+    this.p = 0;           // 0 = in, 1 = out
+    this.dir = 0;         // +1 sliding out, −1 sliding in
+    this.pressed = false; this.timer = 0;
+  }
+
+  get ready() { return this.p >= 1; }
+
+  update(dt, run) {
+    const { button, time, open } = this.d, car = run.car;
+    if (!this.pressed && car.state === 'driving' && car.wheels.some(w => w.body.contacts.length && Math.abs(w.body.x - button) < 0.8)) {
+      this.pressed = true; this.dir = 1;
+      run.events.push({ type: 'click', x: button, y: groundAt(run.terrain, button).y });
+    }
+    this.p = Math.max(0, Math.min(1, this.p + this.dir * dt / time));
+    if (this.p >= 1 && this.dir > 0) { this.dir = 0; this.timer = 0; }
+    if (this.p >= 1 && open > 0 && (this.timer += dt) >= open) this.dir = -1;
+    if (this.p <= 0 && this.dir < 0) { this.dir = 0; this.pressed = false; }
+    moveTo(this.body, this.x0 + (this.x1 - this.x0) * this.p, this.y, dt);
+  }
+}
+
+// Upgrade sign before an obstacle. Remembers where the car failed, for the hint (see needs.js).
+class Gate {
+  constructor(d) { this.d = { len: 60, ...d }; this.failed = false; }
+
+  inside(x) { return x >= this.d.x && x <= this.d.x + this.d.len; }
+
+  update(dt, run) {
+    const car = run.car, c = car.chassis;
+    if (this.failed || !this.inside(c.x)) return;
+    // Lost in the zone, or rolling back down it.
+    if (car.state !== 'driving' || (car.forwardSpeed < -1 && !car.airborne)) {
+      this.failed = true;
+      run.events.push({ type: 'gateFail', need: this.d.need, level: this.d.level });
+    }
+  }
+}
+
 export function createObjects(world, terrain, defs = []) {
   return defs.map(d => {
     switch (d.type) {
@@ -151,6 +290,10 @@ export function createObjects(world, terrain, defs = []) {
       case 'bridge': return new Bridge(world, terrain, d);
       case 'boost': return new Boost(d);
       case 'spring': return new Spring(d);
+      case 'elevator': return new Elevator(world, terrain, d);
+      case 'piston': return new Piston(world, terrain, d);
+      case 'drawbridge': return new Drawbridge(world, terrain, d);
+      case 'gate': return new Gate(d);
       default: throw new Error(`Unknown level object: ${d.type}`);
     }
   }).map((o, i) => Object.assign(o, { def: defs[i] }));

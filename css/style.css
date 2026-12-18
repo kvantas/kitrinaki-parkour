@@ -412,3 +412,25 @@ body.portrait.touch #rotate { display: flex; }
   animation: turn 2s steps(8) infinite;
 }
 @keyframes turn { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+
+/* Upgrade-gate badge on a level card (⚙ = engine level the Κιτρινάκι needs) */
+.lvl { position: relative; }
+.lvl .need { position: absolute; top: 0.15em; right: 0.25em; font-style: normal; font-size: 0.85em; color: #3a7a2a; }
+.lvl .need.miss { color: #c42020; }
+
+/* Level code: line on the results panel and the code screen with its keypad */
+#finished .code { margin: 0.2em 0; font-size: 0.9em; }
+#finished .code b { letter-spacing: 0.15em; color: #b8470f; }
+#codes { padding: 0.4em 0.8em; }
+#codes h2 { margin: 0 0 0.3em; font-size: 1.1em; }
+.ccols { display: flex; gap: 1em; align-items: flex-start; }
+.digits { display: flex; gap: 0.3em; justify-content: center; margin: 0.2em 0; }
+.digits .digit { display: inline-block; width: 1.4em; height: 1.6em; line-height: 1.6em; font-style: normal; font-size: 1.3em; font-weight: bold;
+  background: #fffbe8; border: 0.12em solid #7a5a2a; border-radius: 0.2em; }
+.digits .digit.cur { border-color: #e07020; }
+#codes p.tip { max-width: 14em; margin: 0.3em auto; white-space: normal; font-size: 0.8em; }
+.keypad { display: grid; grid-template-columns: repeat(3, 2.6em); gap: 0.25em; justify-content: center; }
+.keypad button.key { padding: 0.15em 0; font-size: 0.9em; min-width: 0; }
+.known { display: grid; grid-template-columns: repeat(2, auto); gap: 0.1em 0.8em; max-height: 11em; font-size: 0.75em; text-align: left; }
+.known b { color: #7a5a2a; margin-right: 0.3em; }
+#codes .sub { margin: 0.2em 0; font-size: 0.85em; }

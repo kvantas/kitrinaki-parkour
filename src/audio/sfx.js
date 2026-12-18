@@ -31,6 +31,15 @@ export const SFX = {
     { kind: 'tone', type: 'square', freqs: [340], glide: 1100, dur: 0.22, vol: 0.07 },
     { kind: 'noise', filter: 'lowpass', from: 900, to: 150, dur: 0.1, vol: 0.3 },
   ],
+  piston: [
+    { kind: 'noise', filter: 'lowpass', from: 2400, to: 200, dur: 0.25, vol: 0.5 },
+    { kind: 'tone', type: 'square', freqs: [110], glide: 440, dur: 0.18, vol: 0.12 },
+    { kind: 'tone', type: 'sine', freqs: [70], glide: 40, dur: 0.3, vol: 0.5 },
+  ],
+  lift: [
+    { kind: 'tone', type: 'sawtooth', freqs: [70], glide: 110, dur: 0.8, vol: 0.08 },
+    { kind: 'noise', filter: 'bandpass', from: 300, to: 500, q: 4, dur: 0.8, vol: 0.12 },
+  ],
   crumble: [
     { kind: 'noise', filter: 'bandpass', from: 700, to: 260, q: 6, dur: 0.3, vol: 0.28 },
     { kind: 'tone', type: 'sawtooth', freqs: [150], glide: 85, dur: 0.28, vol: 0.07 },

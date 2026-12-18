@@ -66,7 +66,7 @@ export class Fx {
       else if (e.type === 'explode') this.explode(e, run);
       else if (e.type === 'finish') this.confetti(e);
       else if (e.type === 'boost') this.streaks(e.x, e.y, 12);
-      else if (e.type === 'spring') this.spring(e);
+      else if (e.type === 'spring' || e.type === 'piston') this.spring(e);
       else if (e.type === 'crumble') this.crumble(e);
     }
   }

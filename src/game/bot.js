@@ -3,7 +3,9 @@
 // against the surface the wheels actually touch, so loops work too), and no
 // faster than the speed the levels are built for (faster cars could go
 // quicker, but a careful player wouldn't on bumps and steps).
-// It stops at the edge before a lift and waits for it (liftInput).
+// It stops at the edge before a lift or a drawbridge and waits for it, and crosses
+// launch buttons slowly so they throw it up onto the ledge beyond (liftInput).
+// Inside an upgrade gate's zone it drives flat out (gaps there need top speed).
 // In the air: gas/brake (with a little damping) to match the slope it will land on.
 
 import { groundAt } from './terrain.js';
@@ -29,6 +31,9 @@ function surfaceAngle(car) {
 // level with the ground. Horizontal ferries are always level, so the bot just
 // drives on. Returns { gas, brake } while a lift is ahead, else null.
 const CRAWL = 4; // m/s
+const PISTON_SPEED = 3; // m/s across a launch button: forward drift that carries it onto the ledge
+
+const hold = (car, v) => ({ gas: car.forwardSpeed < v, brake: car.forwardSpeed > v + 0.4 });
 
 // Speed that lets the car stop with its bumper `gap` metres further on.
 const approach = (car, gap, brakeAcc, go) => {
@@ -37,17 +42,20 @@ const approach = (car, gap, brakeAcc, go) => {
   return { gas: v < target, brake: v > target + 0.3 };
 };
 
+const WAITS = new Set(['elevator', 'piston', 'drawbridge']);
+
 function liftInput(run) {
-  if (!run.objects.some(o => o.def.type === 'platform')) return null; // scanning ahead is slow
+  if (!run.objects.some(o => o.vertical || WAITS.has(o.def.type))) return null; // scanning ahead is slow
   const car = run.car, c = car.chassis, v = car.forwardSpeed;
   const g = -run.world.gy, brakeAcc = 0.3 * g;
   const reach = 4 + v * v / (2 * brakeAcc);
   const nose = Math.max(...car.spec.body.flat().map(p => p.x));
-  const ride = car.wheels.flatMap(w => w.body.contacts).map(k => [k.bodyA, k.bodyB].find(b => b.userData?.kind === 'platform')).find(Boolean);
+  const ride = car.wheels.flatMap(w => w.body.contacts).map(k => [k.bodyA, k.bodyB].find(b => b.type === 'kinematic')).find(Boolean);
   if (ride) {
     // On a lift: wait short of a higher ledge until the lift is up level with it.
     const lift = run.objects.find(o => o.body === ride);
-    if (!lift?.def.dy) return null;
+    if (lift?.def.type === 'piston') return hold(car, PISTON_SPEED);
+    if (!lift?.vertical) return null;
     for (let d = 0.25; d < reach; d += 0.25) {
       const ledge = groundAt(run.terrain, c.x + d).y;
       if (ledge === -Infinity) continue;
@@ -61,8 +69,13 @@ function liftInput(run) {
     const ground = groundAt(run.terrain, c.x + d).y > -Infinity;
     if (wasGround && !ground) {
       const edgeX = c.x + d, edgeY = groundAt(run.terrain, edgeX - 0.5).y;
-      const lift = run.objects.find(o => o.def.type === 'platform' && o.def.dy &&
-        o.body.x - o.def.w / 2 < edgeX + 1.5 && o.body.x + o.def.w / 2 > edgeX + 1.5);
+      const at = type => run.objects.find(o => o.def.type === type && Math.abs(o.def.x - edgeX) < 1);
+      // Launch button: arrive at PISTON_SPEED, braking no harder than brakeAcc.
+      if (at('piston')) return hold(car, Math.sqrt(PISTON_SPEED ** 2 + 2 * brakeAcc * Math.max(0, d - nose - 0.4)));
+      const bridge = at('drawbridge');
+      if (bridge) return bridge.ready ? null : approach(car, d - nose - 0.4, brakeAcc, false);
+      const lift = run.objects.find(o => o.vertical &&
+        o.body.x - o.d.w / 2 < edgeX + 1.5 && o.body.x + o.d.w / 2 > edgeX + 1.5);
       if (!lift) return null;
       return approach(car, d - nose - 0.4, brakeAcc, Math.abs(lift.body.y + 0.2 - edgeY) < 0.2);
     }
@@ -77,7 +90,8 @@ export function botInput(run) {
     const lift = liftInput(run);
     if (lift) return lift;
     const angle = surfaceAngle(car) ?? groundAt(run.terrain, c.x).angle;
-    return { gas: wrap(c.angle - angle) < 0.5 && car.forwardSpeed < CRUISE, brake: false };
+    const cap = run.objects.some(o => o.def.type === 'gate' && o.inside(c.x)) ? Infinity : CRUISE;
+    return { gas: wrap(c.angle - angle) < 0.5 && car.forwardSpeed < cap, brake: false };
   }
   const g = groundAt(run.terrain, c.x + c.vx * 0.4);
   const target = Number.isFinite(g.y) ? g.angle : 0;

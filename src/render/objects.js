@@ -1,4 +1,5 @@
-// Level objects: moving platforms, seesaws, bridges, boost pads and spring pads.
+// Level objects: moving platforms, seesaws, bridges, boost and spring pads, elevators, launch
+// buttons, drawbridges and upgrade signs.
 // Rotating parts are pre-rendered sprites drawn rotated (like the car), the rest is plain pixels.
 
 import { groundAt } from '../game/terrain.js';
@@ -159,6 +160,84 @@ function drawSpring(ctx, run, o, view) {
   ctx.restore();
 }
 
+// ── elevator ──────────────────────────────────────────────
+// The platform between two guide rails, hanging from a beam above the top ledge.
+function drawElevator(ctx, run, o, view, alpha) {
+  const { w, rise } = o.d, b = interpolated(o.body, alpha);
+  const x0 = view.sx(b.x - w / 2), x1 = view.sx(b.x + w / 2);
+  if (x1 < -4 || x0 > view.W + 4) return;
+  const top = view.sy(o.y0 + rise + 3.2), base = Math.min(view.H, view.sy(o.y0 - 40));
+  for (const x of [x0 - 2, x1]) { rect(ctx, '#454c58', x, top, 2, base - top); rect(ctx, '#8e98a8', x, top, 1, base - top); }
+  rect(ctx, '#454c58', x0 - 4, top - 3, x1 - x0 + 8, 3);                      // beam
+  rect(ctx, '#f2c230', x0 - 4, top - 3, x1 - x0 + 8, 1);
+  const py = view.sy(b.y + 0.2);
+  for (const x of [x0 + 3, x1 - 4]) rect(ctx, '#2a2630', x, top, 1, py - top); // cables
+  ctx.drawImage(platformSprite(w), x0, py);
+  if (o.state === 'down') {                                                    // lamp: green = step on
+    rect(ctx, (o.timer > 0 ? '#ffd21f' : '#5ae06a'), Math.round((x0 + x1) / 2) - 1, top - 2, 3, 1);
+  }
+}
+
+// ── launch button (piston) ────────────────────────────────
+function drawPiston(ctx, run, o, view, alpha, t) {
+  const { w } = o.d, b = interpolated(o.body, alpha);
+  const x0 = view.sx(b.x - w / 2), x1 = view.sx(b.x + w / 2);
+  if (x1 < -4 || x0 > view.W + 4) return;
+  const py = view.sy(b.y + 0.2), cx = Math.round((x0 + x1) / 2);
+  const foot = Math.min(view.H, view.sy(o.y0 - 40));
+  rect(ctx, '#454c58', cx - 4, py + 6, 9, foot - py);                           // rod
+  rect(ctx, '#c4ccd8', cx - 3, py + 6, 2, foot - py);
+  ctx.drawImage(platformSprite(w), x0, py);
+  const lit = o.state === 'armed' ? (Math.floor(t * 16) & 1) : o.state === 'ready';
+  rect(ctx, '#2a2630', cx - 5, py - 3, 11, 3);                                 // the button
+  rect(ctx, lit ? '#ff4030' : '#7a2020', cx - 4, py - 3, 9, 2);
+  rect(ctx, lit ? '#ffb0a0' : '#a03030', cx - 3, py - 3, 3, 1);
+}
+
+// ── drawbridge ────────────────────────────────────────────
+const bridgePlateSprite = w => sprite(`dbridge${w}`, Math.round(w * PX), 6, (g, W) => {
+  rect(g, '#6c7684', 0, 0, W, 6);
+  rect(g, '#c4ccd8', 0, 0, W, 1);
+  rect(g, '#454c58', 0, 5, W, 1);
+  for (let x = 6; x < W - 10; x += 8) rect(g, '#8e98a8', x, 2, 4, 2);
+  for (let y = 1; y < 5; y++) for (let x = 0; x < 8; x++) rect(g, ((x + y) >> 2) & 1 ? '#2a2630' : '#f2c230', W - 8 + x, y, 1, 1);
+});
+
+function drawDrawbridge(ctx, run, o, view, alpha) {
+  const { x, len, button } = o.d;
+  const bx = view.sx(button);
+  if (bx > -10 && bx < view.W + 10) {                                         // button plate + lamp post
+    const gy = view.sy(groundAt(run.terrain, button).y), on = o.pressed;
+    rect(ctx, '#2a2630', bx - 7, gy - 2, 14, 2);
+    rect(ctx, on ? '#3ab050' : '#d03020', bx - 6, gy - (on ? 1 : 2), 12, 1);
+    rect(ctx, '#454c58', bx + 9, gy - 14, 2, 14);
+    rect(ctx, on ? '#5ae06a' : '#ff4030', bx + 8, gy - 17, 4, 3);
+  }
+  const b = interpolated(o.body, alpha), w = o.body.userData.w;
+  if (view.sx(b.x + w / 2) < -4 || view.sx(b.x - w / 2) > view.W + 4 || view.sx(x + len) < -4) return;
+  ctx.drawImage(bridgePlateSprite(w), view.sx(b.x - w / 2), view.sy(b.y + 0.2));
+}
+
+// ── upgrade gate sign ─────────────────────────────────────
+// Yellow board on a post: a gear (engine) or a tyre (grip), then one pip per level needed.
+const gateSprite = (need, level) => sprite(`gate${need}${level}`, 12 + 5 * level, 12, (g, W, H) => {
+  rect(g, '#2a2630', 0, 0, W, H);
+  rect(g, '#f2c230', 1, 1, W - 2, H - 2);
+  const icon = need === 'engine'
+    ? ['.#.#.', '#####', '##.##', '#####', '.#.#.']
+    : ['.###.', '#...#', '#.#.#', '#...#', '.###.'];
+  icon.forEach((row, y) => [...row].forEach((c, x) => c === '#' && rect(g, '#2a2630', 3 + x, 3 + y, 1, 1)));
+  for (let i = 0; i < level; i++) rect(g, '#c42020', 11 + 5 * i, 4, 3, 4);
+});
+
+function drawGate(ctx, run, o, view) {
+  const { x, need, level } = o.d, sx = view.sx(x);
+  if (sx < -40 || sx > view.W + 10) return;
+  const gy = view.sy(groundAt(run.terrain, x).y), spr = gateSprite(need, level);
+  rect(ctx, '#454c58', sx - 1, gy - 22, 2, 22);
+  ctx.drawImage(spr, sx - (spr.width >> 1), gy - 32);
+}
+
 export function drawObjects(ctx, run, view, alpha, t) {
   for (const o of run.objects) {
     switch (o.def.type) {
@@ -171,6 +250,10 @@ export function drawObjects(ctx, run, view, alpha, t) {
       case 'bridge': drawBridge(ctx, run, o, view, alpha); break;
       case 'boost': drawBoost(ctx, run, o, view, t); break;
       case 'spring': drawSpring(ctx, run, o, view); break;
+      case 'elevator': drawElevator(ctx, run, o, view, alpha); break;
+      case 'piston': drawPiston(ctx, run, o, view, alpha, t); break;
+      case 'drawbridge': drawDrawbridge(ctx, run, o, view, alpha); break;
+      case 'gate': drawGate(ctx, run, o, view); break;
     }
   }
 }

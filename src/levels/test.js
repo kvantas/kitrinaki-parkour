@@ -1,6 +1,8 @@
 // Developer test levels, one per mechanic. Reachable with ?level=t-ice etc., but not listed in the
 // menus (they are in LEVELS, not LEVEL_LIST). Format: see world1.js; objects: see game/objects.js.
 
+import { jumpGate } from './gates.js';
+
 const base = { start: { x: 0, y: 0 }, killY: -20, checkpoints: [] };
 
 export const TEST_LEVELS = [
@@ -153,4 +155,54 @@ export const TEST_LEVELS = [
     ],
     coins: [{ x: 52, h: 5.4 }, { x: 106, h: 3.5 }],
   },
+  {
+    ...base, id: 't-elevator', name: 'Δοκιμή: ασανσέρ', targetTime: 40,
+    pieces: [
+      { type: 'flat', len: 50 },
+      { type: 'gap', len: 6, rise: 6 },
+      { type: 'flat', len: 40 },
+      { type: 'gap', len: 7, rise: 9 },
+      { type: 'flat', len: 60 },
+    ],
+    objects: [{ type: 'elevator', x: 50 }, { type: 'elevator', x: 96, w: 7, speed: 3 }],
+    coins: [{ x: 60, h: 1.2 }, { x: 110, h: 1.2 }],
+  },
+  {
+    ...base, id: 't-piston', name: 'Δοκιμή: κουμπί εκτόξευσης', targetTime: 40,
+    pieces: [
+      { type: 'flat', len: 50 },
+      { type: 'gap', len: 6.5, rise: 4 },
+      { type: 'flat', len: 40 },
+      { type: 'gap', len: 6.5, rise: 3 },
+      { type: 'flat', len: 60 },
+    ],
+    objects: [{ type: 'piston', x: 50 }, { type: 'piston', x: 96.5, speed: 10 }],
+    coins: [{ x: 52, h: 5 }, { x: 110, h: 1.2 }],
+  },
+  {
+    ...base, id: 't-drawbridge', name: 'Δοκιμή: κινητή γέφυρα', targetTime: 30,
+    pieces: [
+      { type: 'flat', len: 60 },
+      { type: 'gap', len: 10 },
+      { type: 'flat', len: 80 },
+      { type: 'gap', len: 14 },
+      { type: 'flat', len: 60 },
+    ],
+    objects: [{ type: 'drawbridge', x: 60, len: 10, button: 40 }, { type: 'drawbridge', x: 150, len: 14, button: 120, time: 2, open: 4 }],
+    coins: [{ x: 65, h: 1.2 }, { x: 157, h: 1.2 }],
+  },
+  // Upgrade gates (src/levels/gates.js): tests/levels.test.js checks `level` passes and `level − 1` fails.
+  gateLevel('t-gate', 'Δοκιμή: πύλη μηχανής', 2),
+  gateLevel('t-gate-moon', 'Δοκιμή: πύλη στο φεγγάρι', 3, { gravity: 3.24 }),
 ];
+
+function gateLevel(id, name, level, opts = {}) {
+  const g = jumpGate(level, opts);
+  return {
+    ...base, id, name, targetTime: 40, gravity: opts.gravity,
+    pieces: [{ type: 'flat', len: 20 }, ...g.pieces, { type: 'flat', len: 40 }],
+    objects: [g.gate(10)],
+    coins: [{ x: 60, h: 1.2 }],
+  };
+}
+

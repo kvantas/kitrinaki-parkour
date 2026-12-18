@@ -7,7 +7,8 @@ import { buildTerrain, surfaceAt } from '../src/game/terrain.js';
 import { CARS } from '../src/cars/specs.js';
 import { LEVEL_LIST } from '../src/levels/index.js';
 import { worldOf } from '../src/game/progress.js';
-import { botCar, levelProblems } from '../tools/checkworld.mjs';
+import { botCar, levelProblems, gateProblems } from '../tools/checkworld.mjs';
+import { levelNeeds } from '../src/game/needs.js';
 
 const car = CARS.kitrinaki;
 
@@ -28,8 +29,12 @@ for (const lvl of LEVEL_LIST) {
     assert.deepEqual(levelProblems(lvl), []);
   });
 
+  test(`level ${lvl.id}: every upgrade gate needs its upgrade`, () => {
+    assert.deepEqual(gateProblems(lvl, worldOf(lvl.id)), []);
+  });
+
   test(`level ${lvl.id}: the bot finishes it without exploding`, () => {
-    const run = new Run(lvl, botCar(worldOf(lvl.id)));
+    const run = new Run(lvl, botCar(worldOf(lvl.id), levelNeeds(lvl)));
     drive(run, 2 * lvl.targetTime);
     assert.equal(run.state, 'finished', `${run.state} at x=${run.car.chassis.x.toFixed(1)}, t=${run.time.toFixed(1)}`);
     const r = run.result;

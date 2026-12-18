@@ -7,6 +7,8 @@ import { CARS } from '../src/cars/specs.js';
 import { LEVELS, LEVEL_LIST } from '../src/levels/index.js';
 import { TEST_LEVELS } from '../src/levels/test.js';
 import { playLevel } from '../tools/cars.mjs';
+import { botCar, gateProblems } from '../tools/checkworld.mjs';
+import { levelNeeds } from '../src/game/needs.js';
 
 test('test levels: in LEVELS (for ?level=), not in the menus', () => {
   for (const l of TEST_LEVELS) {
@@ -29,8 +31,12 @@ for (const lvl of TEST_LEVELS) {
 
   // Every mechanic can be passed by the bot's full-gas driving (platform phases are tuned for it).
   test(`test level ${lvl.id}: the bot finishes it`, () => {
-    const run = playLevel(lvl, CARS.kitrinaki);
+    const run = playLevel(lvl, botCar(0, levelNeeds(lvl)));
     assert.equal(run.state, 'finished', `${run.state} at x=${run.car.chassis.x.toFixed(1)}, t=${run.time.toFixed(1)}`);
     assert.ok(run.time <= lvl.targetTime * 1.5, `slow: ${run.time.toFixed(1)} s`);
   });
 }
+
+test('test levels: each upgrade gate stops the car one engine level below what it needs', () => {
+  for (const lvl of TEST_LEVELS) assert.deepEqual(gateProblems(lvl, 0), []);
+});

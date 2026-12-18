@@ -24,6 +24,8 @@ import * as fullscreen from './ui/fullscreen.js';
 import { fitScale, needsRotate } from './ui/layout.js';
 import { setupPedals, detectTouch } from './ui/touch.js';
 import { Tutorial, hintText, wantsTutorial } from './game/tutorial.js';
+import { gateTip, gateAdvice } from './game/needs.js';
+import { enterCode } from './game/codes.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -81,6 +83,7 @@ document.addEventListener('visibilitychange', () => {
 
 let mode, settingsFrom, settingsData, garageFrom, run, runInfo, levelId, attract = false, timeScale = 1;
 let tutorial = null;                 // first-level hints (1-1 until finished once)
+let gateFail = null;                 // { need, level } of the upgrade gate the car failed at in this run
 let mini = null, miniStart = null;  // the running mini-game, and { id, arg } to restart it
 let recorder = null, carUsed;        // inputs of the level run being played (for its ghost)
 
@@ -114,6 +117,7 @@ function startLevel(id, opts, carId) {
   recorder = opts ? null : new Recorder(); // a ghost needs a run from the start
   attract = false;
   tutorial = !opts && wantsTutorial(id, save) ? new Tutorial() : null;
+  gateFail = null;
   runInfo = { startX: run.car.chassis.x };
   save.stats.runs++;
   audio.playMusic(worldOf(id));
@@ -181,9 +185,9 @@ function finishRun() {
   if (r.finished && recorder) offerGhost(save, levelId, recorder, r.time, carUsed);
   awards();
   persist();
-  if (!r.finished) return setMode('lost', { hasCheckpoint: !!run.checkpoint });
+  if (!r.finished) return setMode('lost', { hasCheckpoint: !!run.checkpoint, advice: gateAdvice(gateFail, save, carUsed) });
   const next = nextLevelId(levelId);
-  setMode('results', { r, rec, total: save.coins, hasNext: !!next && isUnlocked(save, next) });
+  setMode('results', { r, rec, total: save.coins, hasNext: !!next && isUnlocked(save, next), nextId: next });
 }
 
 function finishMini() {
@@ -212,6 +216,16 @@ function act(name, arg) {
     case 'title': return toTitle();
     case 'loginDone': return enterMenu('title');
     case 'worlds': case 'trophies': return enterMenu(name);
+    case 'codes': return enterMenu('codes', { code: '' });
+    case 'digit': return menus.data.code.length < 4 && menus.refresh({ code: menus.data.code + arg, msg: '' });
+    case 'codeDel': return menus.refresh({ code: menus.data.code.slice(0, -1), msg: '' });
+    case 'codeOk': {
+      const res = enterCode(save, menus.data.code);
+      if (res.ok) persist();
+      const msg = !res.ok ? 'Λάθος κωδικός. Δοκίμασε ξανά!'
+        : res.opened ? `Άνοιξαν οι πίστες μέχρι την ${res.levelId}!` : `Η πίστα ${res.levelId} ήταν ήδη ανοιχτή.`;
+      return menus.refresh({ code: '', msg, ok: res.ok }, 'digit');
+    }
     case 'world': return enterMenu('levels', { world: Number(arg) });
     case 'levels': return enterMenu('levels', { world: worldOf(levelId) });
     case 'level': return startLevel(arg);
@@ -301,6 +315,7 @@ function handleKeys() {
 function countEvents() {
   const st = save.stats;
   for (const e of run.events) {
+    if (e.type === 'gateFail') gateFail ??= e;
     if (e.type !== 'trick') continue;
     if (e.kind === 'flip') {
       st.flips++;
@@ -357,7 +372,8 @@ function frame(now) {
     setText(coinsEl, hud ? hud.info : `● ${run.coinsCollected}/${run.coins.length}` + (run.bonus ? ` +${run.bonus}` : ''));
     setText(bigEl, hud?.big ?? '');
     const hint = tutorial && mode === 'play' && run.state === 'playing' ? tutorial.update(tutorialState()) : null;
-    setText(tipEl, hint ? hintText(hint, touch) : '');
+    const gate = !hint && !mini && mode === 'play' && run.state === 'playing' ? gateTip(run, save, carUsed) : '';
+    setText(tipEl, hint ? hintText(hint, touch) : gate);
     for (const p of mini ? mini.popups : run.popups) {
       if (p.shown) continue;
       p.shown = true;

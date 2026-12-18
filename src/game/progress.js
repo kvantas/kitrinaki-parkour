@@ -1,6 +1,7 @@
 // Progress rules: what a result earns, and what is unlocked. Pure functions over the save object.
 
 import { LEVEL_LIST } from '../levels/index.js';
+import { codeOpens } from './codes.js';
 
 export const STAR_BONUS = 10; // coins for each star earned for the first time
 
@@ -44,8 +45,10 @@ export function recordResult(save, levelId, result) {
 }
 
 // A level opens when the one before it in its world is finished; a world opens
-// when every level of the previous world is finished.
+// when every level of the previous world is finished. A typed level code opens its level
+// and every one before it (codes.js).
 export function isUnlocked(save, levelId, list = LEVEL_LIST) {
+  if (codeOpens(save, levelId, list)) return true;
   const world = worldOf(levelId);
   const levels = worldLevels(world, list);
   const i = levels.findIndex(l => l.id === levelId);

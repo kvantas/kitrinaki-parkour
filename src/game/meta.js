@@ -7,6 +7,8 @@ import { CAR_LIST } from '../cars/specs.js';
 import { UPGRADES } from '../cars/upgrades.js';
 import { carUnlocked, owns, nextUpgradePrice, upgradeLevel } from './shop.js';
 import { dateSeed } from '../minigames/daily.js';
+import { blockingNeed, NEED_NAMES, GATE_CAR } from './needs.js';
+import { CARS } from '../cars/specs.js';
 
 export const LOGIN_REWARDS = [20, 25, 30, 40, 50, 60, 80]; // day 1..7; later days pay the last one
 
@@ -41,9 +43,16 @@ export function checkAchievements(save) {
   return fresh;
 }
 
-// The cheapest thing to buy next: an upgrade of the selected car or an unlocked car not owned yet.
-// → { label, price, short (coins missing, 0 = affordable), car, stat? } or null.
+// What to buy next: first the upgrade the next level's gate needs on the Κιτρινάκι, else the cheapest
+// upgrade of the selected car or unlocked car not owned yet.
+// → { label, price, short (coins missing, 0 = affordable), car, stat?, levelId? } or null.
 export function nextGoal(save) {
+  const block = blockingNeed(save);
+  if (block) {
+    const price = nextUpgradePrice(save, GATE_CAR, block.stat);
+    const label = `${NEED_NAMES[block.stat]} ${block.have + 1} (${CARS[GATE_CAR].name}) για την πίστα ${block.levelId}`;
+    return { label, price, car: GATE_CAR, stat: block.stat, levelId: block.levelId, short: Math.max(0, price - save.coins) };
+  }
   const car = CAR_LIST.find(c => c.id === save.cars.selected);
   const options = CAR_LIST.filter(c => carUnlocked(save, c.id) && !owns(save, c.id)).map(c => ({ label: c.name, price: c.price, car: c.id }));
   for (const u of UPGRADES) {

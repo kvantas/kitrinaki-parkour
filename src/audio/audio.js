@@ -90,7 +90,7 @@ export class GameAudio {
         const now = this.ctx.currentTime;
         if (now - this.lastCrumble > 0.15) s.play('crumble');
         this.lastCrumble = now;
-      } else if (['flag', 'trick', 'explode', 'finish', 'boost', 'spring'].includes(e.type)) {
+      } else if (['flag', 'trick', 'explode', 'finish', 'boost', 'spring', 'piston', 'lift', 'click'].includes(e.type)) {
         s.play(e.type);
         if (e.type === 'explode' && e.cause === 'lava') s.play('sizzle');
       }
