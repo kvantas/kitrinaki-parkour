@@ -81,10 +81,3 @@ export function act(save, name, arg, { car: index }) {
   const res = name === 'carPick' ? selectCar(save, id) : name === 'carBuy' ? buyCar(save, id) : buyUpgrade(save, id, arg);
   return { flash: { stat: name === 'upgrade' ? arg : null, result: res.ok ? 'good' : 'bad' } };
 }
-
-// True when this run's coins made something in the garage newly affordable.
-export function newlyAffordable(save, before) {
-  const prices = CAR_LIST.filter(c => carUnlocked(save, c.id) && !owns(save, c.id)).map(c => c.price);
-  for (const u of UPGRADES) prices.push(nextUpgradePrice(save, save.cars.selected, u.id));
-  return prices.some(p => p !== null && p > before && p <= save.coins);
-}

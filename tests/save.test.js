@@ -78,3 +78,21 @@ test('resetSave wipes progress but keeps the sound settings', () => {
   assert.equal(d.settings, s);
   assert.equal(s.muted, true);
 });
+
+test('v1 and v2 saves migrate to v3 with default meta and new stats', () => {
+  for (const version of [1, 2]) {
+    const d = load(memory({ [KEY]: JSON.stringify({ version, coins: 9, stats: { runs: 3, flips: 7 } }) }));
+    assert.equal(d.version, 3);
+    assert.equal(d.coins, 9);
+    assert.deepEqual(d.meta, { login: { last: 0, streak: 0, best: 0 }, achievements: [] });
+    assert.deepEqual([d.stats.runs, d.stats.flips, d.stats.perfects, d.stats.bestFlip, d.stats.frontFlips, d.stats.dailies, d.stats.minis], [3, 7, 0, 0, 0, 0, 0]);
+  }
+});
+
+test('broken meta is repaired: ints clamped, ids deduped, best never below streak', () => {
+  const d = load(memory({ [KEY]: JSON.stringify({
+    version: 3, meta: { login: { last: -4, streak: 5.7, best: 2 }, achievements: ['a', 'a', 7, 'b'] },
+  }) }));
+  assert.deepEqual(d.meta, { login: { last: 0, streak: 5, best: 5 }, achievements: ['a', 'b'] });
+  assert.deepEqual(load(memory({ [KEY]: JSON.stringify({ version: 3, meta: 'x' }) })).meta, defaultSave().meta);
+});

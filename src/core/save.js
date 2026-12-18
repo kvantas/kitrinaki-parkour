@@ -4,12 +4,13 @@
 export const KEY = 'kitrinaki.save';
 export const BACKUP_KEY = 'kitrinaki.save.bak';
 const OLD_AUDIO_KEY = 'kitrinaki.audio'; // settings from before the save existed
-export const VERSION = 2;
+export const VERSION = 3;
 
 // MIGRATIONS[v](data) turns a version-v save into version v+1.
 export const MIGRATIONS = {
   0: data => data, // v0 = unversioned; the shape is the same, validation fills the rest
   1: data => ({ ...data, minigames: defaultMinigames() }), // v2 adds the mini-games
+  2: data => ({ ...data, meta: defaultMeta() }),                      // v3 adds login streak and achievements
 };
 
 export const MAX_GHOSTS = 60;
@@ -22,6 +23,11 @@ export const defaultMinigames = () => ({
   daily: { lastDone: 0 }, // date seed (YYYYMMDD) of the last completed challenge
 });
 
+export const defaultMeta = () => ({
+  login: { last: 0, streak: 0, best: 0 }, // last = date seed (YYYYMMDD) of the last claimed daily gift
+  achievements: [],                        // ids of the achievements already paid
+});
+
 export function defaultSave() {
   return {
     version: VERSION,
@@ -30,8 +36,9 @@ export function defaultSave() {
     cars: { owned: ['kitrinaki'], selected: 'kitrinaki' },
     upgrades: {},
     settings: { muted: false, master: 0.8, music: 0.6, sfx: 0.9 },
-    stats: { runs: 0, finishes: 0, explosions: 0, flips: 0, coinsEarned: 0, distance: 0 },
+    stats: { runs: 0, finishes: 0, explosions: 0, flips: 0, coinsEarned: 0, distance: 0, perfects: 0, bestFlip: 0, frontFlips: 0, dailies: 0, minis: 0 },
     minigames: defaultMinigames(),
+    meta: defaultMeta(),
   };
 }
 
@@ -79,6 +86,14 @@ function normalizeMinigames(raw) {
   return d;
 }
 
+function normalizeMeta(raw) {
+  const d = defaultMeta(), m = isObj(raw) ? raw : {}, l = isObj(m.login) ? m.login : {};
+  d.login = { last: int(l.last, 0), streak: int(l.streak, 0), best: int(l.best, 0) };
+  d.login.best = Math.max(d.login.best, d.login.streak);
+  if (Array.isArray(m.achievements)) d.achievements = [...new Set(m.achievements.filter(a => typeof a === 'string'))];
+  return d;
+}
+
 // Fills in defaults for anything missing or invalid.
 export function normalize(raw) {
   const d = defaultSave();
@@ -113,6 +128,7 @@ export function normalize(raw) {
   const st = isObj(raw.stats) ? raw.stats : {};
   for (const k of Object.keys(d.stats)) d.stats[k] = num(st[k], 0);
   d.minigames = normalizeMinigames(raw.minigames);
+  d.meta = normalizeMeta(raw.meta);
   return d;
 }
 

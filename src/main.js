@@ -13,6 +13,8 @@ import { groundAt } from './game/terrain.js';
 import { CARS, CAR_LIST } from './cars/specs.js';
 import { carSpecFor, upgradeLevels } from './game/shop.js';
 import { MINIGAME } from './minigames/index.js';
+import { dateSeed } from './minigames/daily.js';
+import { claimLogin, checkAchievements } from './game/meta.js';
 import { Recorder, offerGhost } from './minigames/ghost.js';
 import { GameAudio } from './audio/audio.js';
 import { LEVELS, nextLevelId } from './levels/index.js';
@@ -23,7 +25,7 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const stage = document.getElementById('stage');
 const $ = id => document.getElementById(id);
-const bigEl = $('big'), speedEl = $('speed'), timeEl = $('time'), coinsEl = $('coins'), popupsEl = $('popups'), soundEl = $('sound');
+const bigEl = $('big'), speedEl = $('speed'), timeEl = $('time'), coinsEl = $('coins'), popupsEl = $('popups'), toastsEl = $('toasts'), soundEl = $('sound');
 const input = new Input();
 const fx = new Fx();
 
@@ -41,7 +43,7 @@ soundEl.addEventListener('click', () => audio.toggleMute());
 $('pause').addEventListener('click', pause);
 document.addEventListener('click', e => e.target.closest('button') && audio.click());
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) return;
+  if (!document.hidden) return mode === 'title' && toTitle(); // a new day may have started
   persist();
   pause();
 });
@@ -109,6 +111,24 @@ function endRun() {
   runInfo = null;
 }
 
+// Pays what the run or purchase just unlocked and shows a toast for each. Call before persist().
+function awards() {
+  for (const a of checkAchievements(save)) {
+    const el = document.createElement('div');
+    el.textContent = `🏆 ${a.name} +● ${a.reward}`;
+    toastsEl.append(el);
+    setTimeout(() => el.remove(), 3000);
+  }
+}
+
+// The title screen, preceded by the daily gift when today's is not claimed yet.
+function toTitle() {
+  const gift = claimLogin(save, dateSeed());
+  if (gift) { awards(); persist(); }
+  if (!attract) startAttract();
+  setMode(gift ? 'login' : 'title', gift ?? undefined);
+}
+
 function enterMenu(m, data) {
   if (!attract) startAttract();
   setMode(m, data);
@@ -121,20 +141,23 @@ function pause() {
 function finishRun() {
   endRun();
   const r = run.result;
-  const before = save.coins;
   const rec = recordResult(save, levelId, r);
   if (r.finished && recorder) offerGhost(save, levelId, recorder, r.time, carUsed);
+  awards();
   persist();
   if (!r.finished) return setMode('lost', { hasCheckpoint: !!run.checkpoint });
   const next = nextLevelId(levelId);
-  setMode('results', { r, rec, total: save.coins, hasNext: !!next && isUnlocked(save, next), tip: garage.newlyAffordable(save, before) });
+  setMode('results', { r, rec, total: save.coins, hasNext: !!next && isUnlocked(save, next) });
 }
 
 function finishMini() {
-  const before = save.coins;
+  const daily = save.minigames.daily.lastDone;
   const res = mini.finish(save);
+  save.stats.minis++;
+  if (save.minigames.daily.lastDone !== daily) save.stats.dailies++;
+  awards();
   persist();
-  setMode('miniresults', { res, total: save.coins, tip: garage.newlyAffordable(save, before) });
+  setMode('miniresults', { res, total: save.coins });
 }
 
 // One physics step of whatever is being played.
@@ -150,7 +173,9 @@ function advance() {
 
 function act(name, arg) {
   switch (name) {
-    case 'title': case 'worlds': return enterMenu(name);
+    case 'title': return toTitle();
+    case 'loginDone': return enterMenu('title');
+    case 'worlds': case 'trophies': return enterMenu(name);
     case 'world': return enterMenu('levels', { world: Number(arg) });
     case 'levels': return enterMenu('levels', { world: worldOf(levelId) });
     case 'level': return startLevel(arg);
@@ -162,6 +187,7 @@ function act(name, arg) {
     case 'closeGarage': return enterMenu(garageFrom.mode, garageFrom.data);
     case 'carPrev': case 'carNext': case 'carBuy': case 'carPick': case 'upgrade': {
       menus.refresh(garage.act(save, name, arg, menus.data));
+      awards();
       persist();
       return name === 'carPick' ? startAttract() : undefined;
     }
@@ -220,7 +246,15 @@ function handleKeys() {
 
 // Stats from this frame's events (before they are drained).
 function countEvents() {
-  for (const e of run.events) if (e.type === 'trick' && e.label.includes('τούμπα')) save.stats.flips++;
+  const st = save.stats;
+  for (const e of run.events) {
+    if (e.type !== 'trick') continue;
+    if (e.kind === 'flip') {
+      st.flips++;
+      if (e.n < 0) st.frontFlips++;
+      st.bestFlip = Math.max(st.bestFlip, Math.abs(e.n));
+    } else if (e.kind === 'perfect') st.perfects++;
+  }
 }
 
 const MAX_STEPS = 6;
@@ -277,7 +311,7 @@ function frame(now) {
 
 // ?level=1-2 is a developer shortcut: start that level directly, ignoring locks.
 const params = new URLSearchParams(location.search), wanted = params.get('level');
-if (LEVELS[wanted]) startLevel(wanted, undefined, CARS[params.get('car')]?.id); else { startAttract(); setMode('title'); } // &car=mini tries any car
+if (LEVELS[wanted]) startLevel(wanted, undefined, CARS[params.get('car')]?.id); else { startAttract(); toTitle(); } // &car=mini tries any car
 requestAnimationFrame(frame);
 
 // Handy for debugging from the console.

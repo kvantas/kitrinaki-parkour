@@ -7,9 +7,15 @@ import * as garage from './garage.js';
 import { WORLDS, worldLevels, worldStars, worldOpen, isUnlocked } from '../game/progress.js';
 import { LEVEL_LIST } from '../levels/index.js';
 import { MINIGAMES } from '../minigames/index.js';
+import { ACHIEVEMENTS } from '../game/achievements.js';
+import { nextGoal, goalText, nextCar, carText, isDone } from '../game/meta.js';
 
 export const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+const goalLine = (save, withCar = false) => {
+  const g = nextGoal(save), car = withCar && g?.stat ? nextCar(save) : null;
+  return (g ? `<p class="tip${g.short ? ' far' : ''}">${goalText(g)}</p>` : '') + (car ? `<p class="tip far">${carText(car)}</p>` : '');
+};
 const pct = v => `${Math.round(v * 100)}%`;
 
 const btn = (act, label, { arg = '', disabled = false, cls = '', hint = '' } = {}) =>
@@ -27,8 +33,42 @@ const WALLET = new Set(['title', 'worlds', 'levels', 'paused', 'settings', 'mini
 // name → { back: action for Esc, keys: hotkeys, html(ctx, data), first: id to focus at first }
 const SCREENS = {
   title: {
-    html: () => `<div class="panel menu" id="title"><h1 class="logo">Κιτρινάκι</h1><p class="sub">Parkour με αμαξάκι</p>
-      <div class="row">${btn('worlds', 'Παίξε')}${btn('garage', 'Γκαράζ')}${btn('minis', 'Μίνι παιχνίδια')}${btn('settings', 'Ρυθμίσεις')}</div></div>`,
+    html: ({ save }) => `<div class="panel menu" id="title"><h1 class="logo">Κιτρινάκι</h1><p class="sub">Parkour με αμαξάκι</p>
+      <div class="row">${btn('worlds', 'Παίξε', { cls: 'wide' })}${btn('garage', 'Γκαράζ')}${btn('minis', 'Μίνι παιχνίδια')}${btn('trophies', 'Τρόπαια')}${btn('settings', 'Ρυθμίσεις')}</div>
+      ${goalLine(save, true)}</div>`,
+  },
+
+  login: {
+    keys: { KeyR: 'loginDone' },
+    html: (_, { day, reward, rewards }) => {
+      const today = Math.min(day, rewards.length) - 1;
+      const boxes = rewards.map((v, i) => `<div class="day ${i < today ? 'past' : i === today ? 'now' : 'next'}"><small>Μέρα ${i + 1}</small><b>${i < today ? '✔' : `● ${v}`}</b></div>`).join('');
+      return `<div class="panel menu" id="login"><h1>Δώρο ημέρας!</h1><div class="days">${boxes}</div>
+        <p class="streak">Μέρα ${day} στη σειρά · <em>● ${reward}</em></p><div class="row">${btn('loginDone', 'Πάρ\' το!')}</div></div>`;
+    },
+  },
+
+  trophies: {
+    back: 'title',
+    html: ({ save }) => {
+      const st = save.stats, mg = save.minigames, got = Object.values(save.levels).reduce((n, l) => n + l.stars, 0);
+      const rec = [
+        ['Απόσταση', `${(st.distance / 1000).toFixed(1)} χλμ`], ['Πίστες που έπαιξες', st.runs], ['Τερματισμοί', st.finishes],
+        ['Εκρήξεις', st.explosions], ['Τούμπες', st.flips], ['Καλύτερη τούμπα', `×${st.bestFlip}`], ['Τέλειες προσγειώσεις', st.perfects],
+        ['Νομίσματα', `● ${Math.floor(st.coinsEarned)}`], ['Αστέρια', `★ ${got}/${LEVEL_LIST.length * 3}`], ['Σειρά ημερών', save.meta.login.best],
+        ['Μακροβούτι', mg.longjump.best ? `${mg.longjump.best.toFixed(1)} μ` : '–'], ['Ακροβατικά', mg.stunt.best || '–'], ['Κυνήγι', mg.coinrush.bestCoins ? `● ${mg.coinrush.bestCoins}` : '–'],
+      ].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+      const done = ACHIEVEMENTS.filter(a => isDone(save, a)).length;
+      const cards = ACHIEVEMENTS.map(a => {
+        const ok = isDone(save, a), v = Math.min(a.goal, a.value(save));
+        const body = ok ? `<b>🏆 ${a.name}</b><span>+● ${a.reward}</span>`
+          : `<b>${a.name}</b><span>${a.desc}</span><i class="pbar"><i style="width:${(v / a.goal) * 100}%"></i></i>`;
+        return btn('noop', body, { cls: `card ach${ok ? ' done' : ''}`, hint: ok ? a.desc : `${a.desc} (${Math.floor(v)}/${a.goal})` });
+      }).join('');
+      return `<div class="panel menu" id="trophies"><h2>Τρόπαια ${done}/${ACHIEVEMENTS.length}</h2>
+        <div class="tcols"><div class="records">${rec}</div><div class="grid achs scroll">${cards}</div></div>
+        <div class="gfoot">${btn('title', 'Πίσω')}<p class="hint">&nbsp;</p></div></div>`;
+    },
   },
 
   minis: {
@@ -51,9 +91,9 @@ const SCREENS = {
 
   miniresults: {
     back: 'minis', keys: { KeyR: 'miniAgain' },
-    html: (_, { res, total }) => `<div class="panel menu" id="finished"><h1>${res.title}</h1>
+    html: ({ save }, { res, total }) => `<div class="panel menu" id="finished"><h1>${res.title}</h1>
       <p id="results">${res.lines.join('<br>')}${res.record ? '<br><em>Νέο ρεκόρ!</em>' : ''}<br>Κέρδισες <em>● ${res.earned}</em> · Σύνολο ● ${total}</p>
-      <div class="row">${btn('miniAgain', 'Ξανά')}${btn('minis', 'Μενού')}</div></div>`,
+      ${goalLine(save)}<div class="row">${btn('miniAgain', 'Ξανά')}${btn('minis', 'Μενού')}</div></div>`,
     first: () => 'miniAgain',
   },
 
@@ -97,12 +137,12 @@ const SCREENS = {
 
   results: {
     back: 'levels', keys: { KeyR: 'again', KeyN: 'next' },
-    html: (_, { r, rec, hasNext, total, tip }) => `<div class="panel menu" id="finished"><h1>Τερματισμός!</h1>
+    html: ({ save }, { r, rec, hasNext, total }) => `<div class="panel menu" id="finished"><h1>Τερματισμός!</h1>
       <div id="stars">${[0, 1, 2].map(i => `<span class="${i < r.stars ? 'on' : 'off'}" style="animation-delay:${0.3 + i * 0.4}s">★</span>`).join('')}</div>
       <p id="results">Χρόνος ${fmt(r.time)} (στόχος ${fmt(r.targetTime)})${rec.newBestTime ? ' <em>Νέο ρεκόρ!</em>' : ''}<br>
         Νομίσματα ${r.collected}/${r.total} · Μπόνους +${r.bonus}<br>
         Κέρδισες <em>● ${rec.earned}</em> · Σύνολο ● ${total}</p>
-      ${tip ? '<p class="tip">Μπορείς να αγοράσεις κάτι στο Γκαράζ!</p>' : ''}
+      ${goalLine(save)}
       <div class="row">${btn('again', 'Ξανά')}${btn('levels', 'Πίστες')}${btn('next', 'Επόμενη', { disabled: !hasNext })}</div></div>`,
     first: ({ hasNext }) => (hasNext ? 'next' : 'again'),
   },

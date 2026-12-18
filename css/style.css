@@ -141,6 +141,8 @@ body { display: flex; align-items: center; justify-content: center; }
 
 /* Menu screens hide the in-game HUD; the pause button and sound toggle only exist while playing. */
 #stage[data-mode="title"] :is(#hud, #help, #pause, #sound),
+#stage[data-mode="login"] :is(#hud, #help, #pause, #sound),
+#stage[data-mode="trophies"] :is(#hud, #help, #pause, #sound),
 #stage[data-mode="worlds"] :is(#hud, #help, #pause, #sound),
 #stage[data-mode="levels"] :is(#hud, #help, #pause, #sound),
 #stage[data-mode="settings"] :is(#hud, #help, #pause, #sound) { display: none; }
@@ -258,6 +260,7 @@ body { display: flex; align-items: center; justify-content: center; }
 .gfoot { display: flex; align-items: center; gap: 0.8em; margin-top: 0.4em; }
 .gfoot .hint { margin: 0; font-size: 0.85em; text-align: left; }
 .tip { margin: 0.2em 0 0.4em; color: #7dff8a; font-weight: bold; }
+.tip.far { color: #ffd21f; }
 
 /* ---- Mini-games ---- */
 #big {
@@ -280,5 +283,44 @@ body { display: flex; align-items: center; justify-content: center; }
 .menu button.card b { font-size: 1.05em; }
 .scroll { max-height: 11em; overflow-y: auto; padding: 0.3em; }
 
-/* Title screen: the four main buttons as a 2×2 grid. */
+/* Title screen: «Παίξε» over a 2×2 grid. */
 #title .row { display: grid; grid-template-columns: 1fr 1fr; }
+#title .row .wide { grid-column: span 2; }
+#title .tip { margin: 0.7em 0 0; font-size: 0.8em; }
+
+/* ---- Meta: toasts, daily gift, trophies ---- */
+#toasts { position: absolute; top: 0.4em; left: 0; right: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 0.25em; pointer-events: none; }
+#toasts div {
+  padding: 0.2em 0.8em;
+  font-size: 0.85em;
+  font-weight: bold;
+  color: #ffd21f;
+  background: #2b1d3a;
+  border: 0.15em solid #f6e27a;
+  box-shadow: 0 0 0 0.12em #000, 0.25em 0.25em 0 0.12em #000;
+  animation: toast 3s steps(12) forwards;
+}
+@keyframes toast { 0% { transform: translateY(-2em); opacity: 0; } 8% { transform: none; opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; } }
+
+.days { display: flex; justify-content: center; gap: 0.4em; margin: 0.4em 0; }
+.day { width: 4em; padding: 0.4em 0; background: #3d2d52; box-shadow: 0 0 0 0.12em #000; display: flex; flex-direction: column; gap: 0.2em; font-size: 0.8em; }
+.day b { font-size: 1.2em; }
+.day.past { color: #7dff8a; }
+.day.now { background: #f6e27a; color: #2b1d3a; transform: scale(1.15); box-shadow: 0 0 0 0.15em #ff6a3d, 0 0 0 0.3em #000; }
+.day.next { opacity: 0.45; }
+.streak { margin: 0.5em 0 0; }
+
+#trophies { padding: 0.4em 0.7em; white-space: normal; }
+#trophies h2 { margin: 0 0 0.3em; font-size: 1.1em; }
+#trophies button { font-size: 0.8em; padding: 0.2em 0.6em; }
+.tcols { display: flex; gap: 0.8em; text-align: left; }
+.records { width: 10.5em; font-size: 0.7em; line-height: 1.5; }
+.records div { display: flex; justify-content: space-between; gap: 0.5em; }
+.records b { color: #ffd21f; }
+#trophies .achs { grid-template-columns: repeat(2, 10em); max-height: 13.5em; align-content: start; gap: 0.5em; }
+#trophies button.ach { align-items: flex-start; text-align: left; font-size: 0.7em; padding: 0.3em 0.4em; min-height: 3.6em; white-space: normal; }
+#trophies button.ach span { font-weight: normal; font-size: 0.9em; line-height: 1.15; }
+#trophies button.ach:not(.done) b { opacity: 0.55; }
+#trophies button.ach.done { background: #7dff8a; box-shadow: inset -0.15em -0.15em 0 #3aa84a, inset 0.15em 0.15em 0 #d8ffd8, 0 0 0 0.12em #000, 0.3em 0.3em 0 0.12em #000; }
+.pbar { display: block; width: 100%; height: 0.5em; margin-top: auto; background: #5a4a6a; box-shadow: 0 0 0 0.1em #000; }
+.pbar i { display: block; height: 100%; background: #ff6a3d; }

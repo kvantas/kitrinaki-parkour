@@ -265,10 +265,10 @@ test('economy: a very good run of each mini-game stays under 150 coins', () => {
   }
 });
 
-test('save: v1 saves migrate to v2 with empty mini-game data', () => {
+test('save: v1 saves migrate to v3 with empty mini-game data', () => {
   const v1 = { version: 1, coins: 70, levels: {}, cars: { owned: ['kitrinaki'], selected: 'kitrinaki' } };
   const d = migrate(v1);
-  assert.equal(d.version, 2);
+  assert.equal(d.version, 3);
   assert.deepEqual(normalize(d).minigames, defaultSave().minigames);
   assert.equal(normalize(d).coins, 70);
   const storage = { data: JSON.stringify(v1), getItem() { return this.data; }, setItem(k, v) { this.data = v; } };
