@@ -6,6 +6,8 @@ import { Tricks } from '../src/game/tricks.js';
 import { buildTerrain, surfaceAt } from '../src/game/terrain.js';
 import { CARS } from '../src/cars/specs.js';
 import { LEVEL_LIST } from '../src/levels/index.js';
+import { worldOf } from '../src/game/progress.js';
+import { botCar, levelProblems } from '../tools/checkworld.mjs';
 
 const car = CARS.kitrinaki;
 
@@ -19,20 +21,15 @@ function drive(run, maxTime, until = () => false) {
   }
 }
 
+// Every level of every world: valid data, and the bot finishes it with the starter car at
+// the upgrade level a player has around that world (tools/checkworld.mjs, BOT_UPGRADES).
 for (const lvl of LEVEL_LIST) {
-  test(`level ${lvl.id}: loads, coins are above the ground`, () => {
-    const run = new Run(lvl, car);
-    assert.ok(run.coins.length > 0);
-    for (const c of run.coins) {
-      const h = c.y - surfaceAt(run.terrain, c.x);
-      assert.ok(h >= 0.3 && h <= 8, `coin at x=${c.x} is ${h} m above the ground`);
-    }
-    assert.ok(run.finishX > run.terrain.startX + 100);
-    for (const x of lvl.checkpoints) assert.ok(x > run.terrain.startX + 10 && x < run.finishX);
+  test(`level ${lvl.id}: valid data`, () => {
+    assert.deepEqual(levelProblems(lvl), []);
   });
 
   test(`level ${lvl.id}: the bot finishes it without exploding`, () => {
-    const run = new Run(lvl, car);
+    const run = new Run(lvl, botCar(worldOf(lvl.id)));
     drive(run, 2 * lvl.targetTime);
     assert.equal(run.state, 'finished', `${run.state} at x=${run.car.chassis.x.toFixed(1)}, t=${run.time.toFixed(1)}`);
     const r = run.result;
@@ -40,6 +37,15 @@ for (const lvl of LEVEL_LIST) {
     assert.equal(r.collected, run.coinsCollected);
   });
 }
+
+test('worlds: 6 worlds of 8 levels, ids N-1 … N-8, unique Greek names', () => {
+  for (let w = 1; w <= 6; w++) {
+    assert.deepEqual(LEVEL_LIST.filter(l => worldOf(l.id) === w).map(l => l.id), [1, 2, 3, 4, 5, 6, 7, 8].map(i => `${w}-${i}`));
+  }
+  const names = LEVEL_LIST.map(l => l.name);
+  assert.equal(new Set(names).size, names.length);
+  for (const n of names) assert.match(n, /[α-ωΑ-Ωάέήίόύώ]/);
+});
 
 test('checkpoint: a new run from the flag keeps position, time and coins', () => {
   const lvl = LEVEL_LIST.find(l => l.checkpoints.length);

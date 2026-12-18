@@ -141,7 +141,7 @@ export function surfaceAt(terrain, x) {
   const y = groundAt(terrain, x).y;
   if (y > -Infinity) return y;
   let left = -Infinity, right = -Infinity;
-  for (let d = 0.25; d < 40 && (left === -Infinity || right === -Infinity); d += 0.25) {
+  for (let d = 0.25; d < 200 && (left === -Infinity || right === -Infinity); d += 0.25) {
     if (left === -Infinity) left = groundAt(terrain, x - d).y;
     if (right === -Infinity) right = groundAt(terrain, x + d).y;
   }

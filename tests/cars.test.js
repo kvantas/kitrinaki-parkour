@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { CARS, CAR_LIST } from '../src/cars/specs.js';
 import { applyUpgrades, carNumbers, upgradePrice, MAX_LEVEL, UPGRADES } from '../src/cars/upgrades.js';
 import { worldLevels } from '../src/game/progress.js';
-import { measure, playLevel } from '../tools/cars.mjs';
+import { measure, playLevel, drive } from '../tools/cars.mjs';
+import { Run } from '../src/game/run.js';
 
 const MAXED = Object.fromEntries(UPGRADES.map(u => [u.id, MAX_LEVEL]));
 
@@ -54,4 +55,20 @@ test('every upgrade level makes its stat better', () => {
   }
   assert.ok(applyUpgrades(CARS.kitrinaki, { magnet: 3 }).magnet > 1);
   for (let l = 2; l <= MAX_LEVEL; l++) assert.ok(upgradePrice(CARS.kitrinaki, l) > upgradePrice(CARS.kitrinaki, l - 1));
+});
+
+test('loops: every car, fully upgraded, gets round at any entry speed (bevelled chassis)', () => {
+  for (const car of CAR_LIST) {
+    const spec = applyUpgrades(car, MAXED);
+    for (const r of [3.5, 4.5]) {
+      for (const v of [12, 18, 24, 28]) {
+        const run = new Run({ id: 't', start: { x: 0, y: 0 }, killY: -20,
+          pieces: [{ type: 'flat', len: 300 }, { type: 'loop', radius: r }, { type: 'flat', len: 100 }] }, spec);
+        const c = run.car.chassis;
+        drive(run, rr => { const near = c.x > 290; return { gas: near || rr.car.forwardSpeed < v, brake: !near && rr.car.forwardSpeed > v + 0.5 }; },
+          rr => rr.state !== 'playing' || c.x > 330, 40);
+        assert.ok(run.state === 'playing' && c.x > 330, `${car.id} r=${r} v=${v}: ${run.state} at x=${c.x.toFixed(1)}`);
+      }
+    }
+  }
 });

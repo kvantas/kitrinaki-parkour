@@ -10,7 +10,25 @@ const AIR_DENSITY = 1.2;      // kg/m³
 const UPSIDE_DOWN_COS = -0.5; // more than 120° from upright
 const UPSIDE_DOWN_TIME = 0.3; // s lying upside down before exploding
 
+const BEVEL = 0.12;            // m cut off the lowest body corners (rounded bumpers)
+
 let nextGroup = 1;
+
+// Cuts the corners of a convex polygon's lowest edge, so a bottomed-out chassis
+// slides along curved track (loops) instead of digging a square corner into it.
+function bevelBottom(verts) {
+  const low = Math.min(...verts.map(v => v.y));
+  const out = [];
+  verts.forEach((v, i) => {
+    if (v.y - low > 1e-6) { out.push(v); return; }
+    const toward = q => {
+      const dx = q.x - v.x, dy = q.y - v.y, d = Math.hypot(dx, dy), k = Math.min(BEVEL, d / 3) / d;
+      return { x: v.x + dx * k, y: v.y + dy * k };
+    };
+    out.push(toward(verts[(i + verts.length - 1) % verts.length]), toward(verts[(i + 1) % verts.length]));
+  });
+  return out;
+}
 
 export class Car {
   constructor(world, spec, x, y, angle = 0) {
@@ -25,7 +43,9 @@ export class Car {
 
     const chassis = world.createBody({ x, y, angle, userData: { car: this, part: 'chassis' } });
     let area = 0, inertia = 0;
-    for (const verts of spec.body) {
+    const lowest = Math.min(...spec.body.flat().map(v => v.y));
+    for (const raw of spec.body) {
+      const verts = raw.some(v => v.y === lowest) ? bevelBottom(raw) : raw;
       const p = world.addShape(chassis, new Polygon(verts, { friction: 0.5, ...filter }));
       const md = p.massData();
       area += md.mass; inertia += md.inertia; // density 1 → mass = area
