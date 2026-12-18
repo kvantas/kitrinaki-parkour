@@ -17,6 +17,13 @@ export const worldOf = levelId => Number(String(levelId).split('-')[0]);
 export const worldLevels = (world, list = LEVEL_LIST) => list.filter(l => worldOf(l.id) === world);
 const starsOf = (save, id) => save.levels[id]?.stars ?? 0;
 
+// Every coin the player gets goes through here (it also counts in the stats).
+export function earn(save, amount) {
+  save.coins += amount;
+  save.stats.coinsEarned += amount;
+  return amount;
+}
+
 // Stores a finished or lost run. A loss earns nothing.
 export function recordResult(save, levelId, result) {
   const stats = save.stats;
@@ -31,8 +38,7 @@ export function recordResult(save, levelId, result) {
   rec.bestCoins = Math.max(rec.bestCoins, result.collected);
   if (newBestTime) rec.bestTime = result.time;
   const earned = result.collected + result.bonus + STAR_BONUS * newStars;
-  save.coins += earned;
-  stats.coinsEarned += earned;
+  earn(save, earned);
   stats.finishes++;
   return { earned, newStars, newBestTime };
 }

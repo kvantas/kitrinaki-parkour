@@ -8,8 +8,10 @@ import { drawGround, drawLoops } from './ground.js';
 import { drawObjects, interpolated } from './objects.js';
 import { getSprites, wheelFrame } from './sprites.js';
 import { drawDebug } from './debugOverlay.js';
+import { drawMiniWorld } from './minigames.js';
 
 export const PX_PER_M = 16;
+const GHOST_ALPHA = 0.45;
 
 // Pixel mapping for one frame; the shake offset is folded into the camera pixel.
 function makeView(ctx, cam, shake) {
@@ -22,7 +24,8 @@ function makeView(ctx, cam, shake) {
   };
 }
 
-export function render(ctx, run, alpha, fx) {
+// `mini` (optional): the running mini-game, which may add scenery and a ghost car.
+export function render(ctx, run, alpha, fx, mini = null) {
   const pal = paletteFor(run.trackDef);
   const sprites = getSprites(run.car.spec);
   const view = makeView(ctx, run.camera, fx.shake.offset());
@@ -34,7 +37,13 @@ export function render(ctx, run, alpha, fx) {
   drawObjects(ctx, run, view, alpha, fx.t);
   drawFlags(ctx, run, sprites, view, fx.t);
   drawCoins(ctx, run, sprites, view, fx.t);
+  if (mini) drawMiniWorld(ctx, mini, view, fx.t);
   fx.draw(ctx, view, 0);
+  if (mini?.ghost) {
+    ctx.globalAlpha = GHOST_ALPHA;
+    drawCar(ctx, mini.ghost, getSprites(mini.ghost.car.spec), view, alpha);
+    ctx.globalAlpha = 1;
+  }
   drawCar(ctx, run, sprites, view, alpha);
   fx.draw(ctx, view, 1);
 

@@ -4,12 +4,23 @@
 export const KEY = 'kitrinaki.save';
 export const BACKUP_KEY = 'kitrinaki.save.bak';
 const OLD_AUDIO_KEY = 'kitrinaki.audio'; // settings from before the save existed
-export const VERSION = 1;
+export const VERSION = 2;
 
 // MIGRATIONS[v](data) turns a version-v save into version v+1.
 export const MIGRATIONS = {
   0: data => data, // v0 = unversioned; the shape is the same, validation fills the rest
+  1: data => ({ ...data, minigames: defaultMinigames() }), // v2 adds the mini-games
 };
+
+export const MAX_GHOSTS = 60;
+
+export const defaultMinigames = () => ({
+  longjump: { best: 0 },
+  ghosts: {}, // levelId → { time, car, up: { engine, … }, inputs: [[step, gas, brake], …] }
+  coinrush: { bestCoins: 0, bestDistance: 0 },
+  stunt: { best: 0 },
+  daily: { lastDone: 0 }, // date seed (YYYYMMDD) of the last completed challenge
+});
 
 export function defaultSave() {
   return {
@@ -20,6 +31,7 @@ export function defaultSave() {
     upgrades: {},
     settings: { muted: false, master: 0.8, music: 0.6, sfx: 0.9 },
     stats: { runs: 0, finishes: 0, explosions: 0, flips: 0, coinsEarned: 0, distance: 0 },
+    minigames: defaultMinigames(),
   };
 }
 
@@ -40,6 +52,31 @@ export function migrate(data, migrations = MIGRATIONS, target = VERSION) {
     data = { ...migrations[v](data), version: ++v };
   }
   return data;
+}
+
+const isInput = c => Array.isArray(c) && c.length === 3 && Number.isInteger(c[0]) && c[0] >= 0 && (c[1] === 0 || c[1] === 1) && (c[2] === 0 || c[2] === 1);
+
+function normalizeGhost(g) {
+  if (!isObj(g) || !(g.time > 0) || typeof g.car !== 'string' || !isObj(g.up) || !Array.isArray(g.inputs) || !g.inputs.every(isInput)) return null;
+  const up = {};
+  for (const [k, v] of Object.entries(g.up)) up[k] = int(v, 0, 5);
+  return { time: g.time, car: g.car, up, inputs: g.inputs.map(([s, a, b]) => [s, a, b]) };
+}
+
+function normalizeMinigames(raw) {
+  const d = defaultMinigames();
+  const m = isObj(raw) ? raw : {};
+  const sub = k => (isObj(m[k]) ? m[k] : {});
+  d.longjump.best = num(sub('longjump').best, 0);
+  d.coinrush.bestCoins = int(sub('coinrush').bestCoins, 0);
+  d.coinrush.bestDistance = num(sub('coinrush').bestDistance, 0);
+  d.stunt.best = int(sub('stunt').best, 0);
+  d.daily.lastDone = int(sub('daily').lastDone, 0);
+  for (const [id, g] of Object.entries(sub('ghosts')).slice(0, MAX_GHOSTS)) {
+    const ghost = normalizeGhost(g);
+    if (ghost) d.ghosts[id] = ghost;
+  }
+  return d;
 }
 
 // Fills in defaults for anything missing or invalid.
@@ -75,6 +112,7 @@ export function normalize(raw) {
 
   const st = isObj(raw.stats) ? raw.stats : {};
   for (const k of Object.keys(d.stats)) d.stats[k] = num(st[k], 0);
+  d.minigames = normalizeMinigames(raw.minigames);
   return d;
 }
 

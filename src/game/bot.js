@@ -38,6 +38,7 @@ const approach = (car, gap, brakeAcc, go) => {
 };
 
 function liftInput(run) {
+  if (!run.objects.some(o => o.def.type === 'platform')) return null; // scanning ahead is slow
   const car = run.car, c = car.chassis, v = car.forwardSpeed;
   const g = -run.world.gy, brakeAcc = 0.3 * g;
   const reach = 4 + v * v / (2 * brakeAcc);

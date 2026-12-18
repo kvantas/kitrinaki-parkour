@@ -2,7 +2,7 @@
 // drive → explode → lost / finish flow. Rendering and UI only read from it.
 //
 // `run.events` collects what happened for rendering/audio, drained by the caller:
-//   { type: 'coin', x, y } · { type: 'flag', x, y } · { type: 'trick', x, y, label, coins }
+//   { type: 'coin', x, y } · { type: 'flag', x, y } · { type: 'trick', x, y, label, coins, kind: 'flip' | 'air' | 'perfect', n (flips, − = front) }
 //   { type: 'land', x, y, speed }   (wheels down after ≥ 0.3 s in the air; speed = m/s down)
 //   { type: 'explode', x, y, vx, vy, cause: 'crash' | 'fall' | 'lava' } · { type: 'finish', x, y }
 //   { type: 'boost' | 'spring' | 'crumble', x, y }   (level objects, see objects.js)
@@ -160,7 +160,7 @@ export class Run {
     for (const e of events) {
       this.bonus += e.coins;
       this.popups.push({ text: e.label, coins: e.coins, age: 0 });
-      this.events.push({ type: 'trick', x: c.x, y: c.y, label: e.label, coins: e.coins });
+      this.events.push({ type: 'trick', kind: e.type, n: e.n, x: c.x, y: c.y, label: e.label, coins: e.coins });
     }
 
     if (c.x >= this.finishX) {

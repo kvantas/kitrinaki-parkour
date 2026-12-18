@@ -258,3 +258,27 @@ body { display: flex; align-items: center; justify-content: center; }
 .gfoot { display: flex; align-items: center; gap: 0.8em; margin-top: 0.4em; }
 .gfoot .hint { margin: 0; font-size: 0.85em; text-align: left; }
 .tip { margin: 0.2em 0 0.4em; color: #7dff8a; font-weight: bold; }
+
+/* ---- Mini-games ---- */
+#big {
+  position: absolute;
+  top: 1.5em;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 1.8em;
+  font-weight: bold;
+  color: #ffd21f;
+  text-shadow: 2px 2px 0 #000;
+  pointer-events: none;
+}
+#stage[data-mode="minis"] :is(#hud, #help, #pause, #sound),
+#stage[data-mode="ghosts"] :is(#hud, #help, #pause, #sound) { display: none; }
+#stage[data-mode="miniresults"] #pause { display: none; }
+
+.minis { grid-template-columns: repeat(2, 16em); }
+.menu button.card b { font-size: 1.05em; }
+.scroll { max-height: 11em; overflow-y: auto; padding: 0.3em; }
+
+/* Title screen: the four main buttons as a 2×2 grid. */
+#title .row { display: grid; grid-template-columns: 1fr 1fr; }

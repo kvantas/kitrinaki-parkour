@@ -11,7 +11,9 @@ import { render } from './render/renderer.js';
 import { Fx } from './render/fx.js';
 import { groundAt } from './game/terrain.js';
 import { CARS, CAR_LIST } from './cars/specs.js';
-import { carSpecFor } from './game/shop.js';
+import { carSpecFor, upgradeLevels } from './game/shop.js';
+import { MINIGAME } from './minigames/index.js';
+import { Recorder, offerGhost } from './minigames/ghost.js';
 import { GameAudio } from './audio/audio.js';
 import { LEVELS, nextLevelId } from './levels/index.js';
 import { Menus, fmt } from './ui/menus.js';
@@ -21,7 +23,7 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const stage = document.getElementById('stage');
 const $ = id => document.getElementById(id);
-const speedEl = $('speed'), timeEl = $('time'), coinsEl = $('coins'), popupsEl = $('popups'), soundEl = $('sound');
+const bigEl = $('big'), speedEl = $('speed'), timeEl = $('time'), coinsEl = $('coins'), popupsEl = $('popups'), soundEl = $('sound');
 const input = new Input();
 const fx = new Fx();
 
@@ -44,7 +46,9 @@ document.addEventListener('visibilitychange', () => {
   pause();
 });
 
-let mode, settingsFrom, garageFrom, run, runInfo, levelId, attract = false, timeScale = 1;
+let mode, settingsFrom, settingsData, garageFrom, run, runInfo, levelId, attract = false, timeScale = 1;
+let mini = null, miniStart = null;  // the running mini-game, and { id, arg } to restart it
+let recorder = null, carUsed;        // inputs of the level run being played (for its ghost)
 
 function setMode(m, data) {
   mode = m;
@@ -55,6 +59,8 @@ function setMode(m, data) {
 // Bot driving 1-1 behind the menus; its sound effects are not played.
 function startAttract() {
   endRun();
+  mini = null;
+  bigEl.textContent = '';
   run = new Run(LEVELS['1-1'], carSpecFor(save));
   attract = true;
   audio.playMusic(1);
@@ -65,12 +71,31 @@ function startAttract() {
 
 function startLevel(id, opts, carId) {
   endRun();
+  mini = null;
   levelId = id;
-  run = new Run(LEVELS[id], carSpecFor(save, carId), opts);
+  carUsed = carId ?? save.cars.selected;
+  run = new Run(LEVELS[id], carSpecFor(save, carUsed), opts);
+  recorder = opts ? null : new Recorder(); // a ghost needs a run from the start
   attract = false;
   runInfo = { startX: run.car.chassis.x };
   save.stats.runs++;
   audio.playMusic(worldOf(id));
+  fx.reset();
+  timeScale = 1;
+  popupsEl.replaceChildren();
+  setMode('play');
+}
+
+function startMini(id, arg = miniStart?.arg) {
+  endRun();
+  miniStart = { id, arg };
+  mini = MINIGAME[id].create(save, arg);
+  run = mini.run;
+  attract = false;
+  recorder = null;
+  runInfo = { startX: run.car.chassis.x };
+  save.stats.runs++;
+  audio.playMusic(run.trackDef.world ?? 1);
   fx.reset();
   timeScale = 1;
   popupsEl.replaceChildren();
@@ -90,7 +115,7 @@ function enterMenu(m, data) {
 }
 
 function pause() {
-  if (mode === 'play') setMode('paused');
+  if (mode === 'play') setMode('paused', { mini: !!mini });
 }
 
 function finishRun() {
@@ -98,10 +123,29 @@ function finishRun() {
   const r = run.result;
   const before = save.coins;
   const rec = recordResult(save, levelId, r);
+  if (r.finished && recorder) offerGhost(save, levelId, recorder, r.time, carUsed);
   persist();
   if (!r.finished) return setMode('lost', { hasCheckpoint: !!run.checkpoint });
   const next = nextLevelId(levelId);
   setMode('results', { r, rec, total: save.coins, hasNext: !!next && isUnlocked(save, next), tip: garage.newlyAffordable(save, before) });
+}
+
+function finishMini() {
+  const before = save.coins;
+  const res = mini.finish(save);
+  persist();
+  setMode('miniresults', { res, total: save.coins, tip: garage.newlyAffordable(save, before) });
+}
+
+// One physics step of whatever is being played.
+function advance() {
+  if (mini) {
+    mini.step(input.gas, input.brake);
+    run = mini.run; // the stunt park hands out a new run after an explosion
+    return;
+  }
+  if (run.state === 'playing') recorder?.add(input.gas, input.brake);
+  run.fixedUpdate(STEP);
 }
 
 function act(name, arg) {
@@ -121,8 +165,12 @@ function act(name, arg) {
       persist();
       return name === 'carPick' ? startAttract() : undefined;
     }
-    case 'settings': settingsFrom = mode; return setMode('settings');
-    case 'closeSettings': return setMode(settingsFrom);
+    case 'minis': return enterMenu('minis');
+    case 'mini': return arg === 'ghost' ? enterMenu('ghosts') : startMini(arg);
+    case 'ghostRace': return startMini('ghost', arg);
+    case 'miniAgain': return startMini(miniStart.id);
+    case 'settings': settingsFrom = mode; settingsData = menus.data; return setMode('settings');
+    case 'closeSettings': return setMode(settingsFrom, settingsData);
     case 'mute': return audio.toggleMute();
     case 'vol': {
       const [key, dir] = arg.split(':');
@@ -166,7 +214,7 @@ function handleKeys() {
     else if (code === 'KeyM') audio.toggleMute();
     else if (menus.key(code)) continue;
     else if (mode === 'play' && (code === 'Escape' || code === 'KeyP')) pause();
-    else if (code === 'KeyR' && !attract && mode !== 'settings') startLevel(levelId);
+    else if (code === 'KeyR' && !attract && mode === 'play') mini ? startMini(miniStart.id) : startLevel(levelId);
   }
 }
 
@@ -184,7 +232,7 @@ function frame(now) {
   handleKeys();
 
   // Paused (also while settings were opened from the pause menu): nothing advances.
-  const frozen = mode === 'paused' || (mode === 'settings' && settingsFrom === 'paused');
+  const frozen = mode === 'paused' || (mode === 'settings' && settingsFrom === 'paused') || (mini && mode !== 'play');
   if (!frozen) {
     const target = slowMoTarget();
     timeScale += (target - timeScale) * (1 - Math.exp(-(target < timeScale ? SLOWMO.easeIn : SLOWMO.easeOut) * realDt));
@@ -193,11 +241,11 @@ function frame(now) {
       const i = botInput(run);
       run.setInput(i.gas, i.brake);
       if (run.state === 'lost' || run.endTimer > 1.5) startAttract();
-    } else {
+    } else if (!mini) {
       run.setInput(input.gas, input.brake);
     }
     let steps = 0;
-    while (acc >= STEP && steps < MAX_STEPS) { run.fixedUpdate(STEP); acc -= STEP; steps++; }
+    while (acc >= STEP && steps < MAX_STEPS) { attract ? run.fixedUpdate(STEP) : advance(); acc -= STEP; steps++; }
     if (steps === MAX_STEPS) acc = 0; // too slow: drop time rather than spiral
     if (!attract) { audio.handle(run.events); countEvents(); }
     fx.handle(run.events, run);
@@ -205,13 +253,16 @@ function frame(now) {
     fx.update(realDt * timeScale, run);
   }
   audio.update(attract || frozen ? { car: run.car, state: 'idle' } : run, timeScale, fx.scraping);
-  render(ctx, run, acc / STEP, fx);
+  render(ctx, run, acc / STEP, fx, mini);
 
   if (!attract) {
     speedEl.textContent = `${Math.round(Math.abs(run.car.forwardSpeed) * 3.6)} km/h`;
-    timeEl.textContent = fmt(run.time);
-    coinsEl.textContent = `● ${run.coinsCollected}/${run.coins.length}` + (run.bonus ? ` +${run.bonus}` : '');
-    for (const p of run.popups) {
+    const hud = mini?.hud;
+    timeEl.textContent = fmt(hud ? hud.time ?? 0 : run.time);
+    timeEl.style.visibility = hud && hud.time === null ? 'hidden' : '';
+    coinsEl.textContent = hud ? hud.info : `● ${run.coinsCollected}/${run.coins.length}` + (run.bonus ? ` +${run.bonus}` : '');
+    bigEl.textContent = hud?.big ?? '';
+    for (const p of mini ? mini.popups : run.popups) {
       if (p.shown) continue;
       p.shown = true;
       const el = document.createElement('div');
@@ -219,7 +270,7 @@ function frame(now) {
       popupsEl.append(el);
       setTimeout(() => el.remove(), 2200);
     }
-    if (mode === 'play' && (run.state === 'lost' || run.resultsReady)) finishRun();
+    if (mode === 'play' && (mini ? mini.done : run.state === 'lost' || run.resultsReady)) mini ? finishMini() : finishRun();
   }
   requestAnimationFrame(frame);
 }
@@ -230,4 +281,4 @@ if (LEVELS[wanted]) startLevel(wanted, undefined, CARS[params.get('car')]?.id); 
 requestAnimationFrame(frame);
 
 // Handy for debugging from the console.
-window.game = { get run() { return run; }, save, audio, loadLevel: id => LEVELS[id] && startLevel(id) };
+window.game = { get run() { return run; }, get mini() { return mini; }, save, audio, loadLevel: id => LEVELS[id] && startLevel(id), startMini };

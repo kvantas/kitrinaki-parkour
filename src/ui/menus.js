@@ -5,6 +5,8 @@
 import { PALETTES } from '../render/palettes.js';
 import * as garage from './garage.js';
 import { WORLDS, worldLevels, worldStars, worldOpen, isUnlocked } from '../game/progress.js';
+import { LEVEL_LIST } from '../levels/index.js';
+import { MINIGAMES } from '../minigames/index.js';
 
 export const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
@@ -20,13 +22,39 @@ const swatch = world => {
 
 const VOLUMES = [['master', 'Ήχος γενικά'], ['music', 'Μουσική'], ['sfx', 'Εφέ']];
 const ARROWS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
-const WALLET = new Set(['title', 'worlds', 'levels', 'paused', 'settings']);
+const WALLET = new Set(['title', 'worlds', 'levels', 'paused', 'settings', 'minis', 'ghosts']);
 
 // name → { back: action for Esc, keys: hotkeys, html(ctx, data), first: id to focus at first }
 const SCREENS = {
   title: {
     html: () => `<div class="panel menu" id="title"><h1 class="logo">Κιτρινάκι</h1><p class="sub">Parkour με αμαξάκι</p>
-      <div class="row">${btn('worlds', 'Παίξε')}${btn('garage', 'Γκαράζ')}${btn('settings', 'Ρυθμίσεις')}</div></div>`,
+      <div class="row">${btn('worlds', 'Παίξε')}${btn('garage', 'Γκαράζ')}${btn('minis', 'Μίνι παιχνίδια')}${btn('settings', 'Ρυθμίσεις')}</div></div>`,
+  },
+
+  minis: {
+    back: 'title',
+    html: ({ save }) => `<div class="panel menu" id="minis"><h2>Μίνι παιχνίδια</h2><div class="grid minis">${MINIGAMES.map(m => {
+      const lock = m.locked?.(save);
+      return btn('mini', `<b>${m.name}</b><span>${lock ? `🔒 ${lock}` : m.best(save)}</span>`, { arg: m.id, disabled: !!lock, cls: 'card', hint: m.hint });
+    }).join('')}</div><p class="hint">&nbsp;</p><div class="row">${btn('title', 'Πίσω')}</div></div>`,
+  },
+
+  ghosts: {
+    back: 'minis',
+    html: ({ save }) => {
+      const cells = LEVEL_LIST.filter(l => save.minigames.ghosts[l.id]).map(l =>
+        btn('ghostRace', `<b>${l.id}</b><span>${fmt(save.minigames.ghosts[l.id].time)}</span>`, { arg: l.id, cls: 'card lvl', hint: l.name }));
+      return `<div class="panel menu"><h2>Διάλεξε πίστα</h2><div class="grid lvls scroll">${cells.join('')}</div>
+        <p class="hint">&nbsp;</p><div class="row">${btn('minis', 'Πίσω')}</div></div>`;
+    },
+  },
+
+  miniresults: {
+    back: 'minis', keys: { KeyR: 'miniAgain' },
+    html: (_, { res, total }) => `<div class="panel menu" id="finished"><h1>${res.title}</h1>
+      <p id="results">${res.lines.join('<br>')}${res.record ? '<br><em>Νέο ρεκόρ!</em>' : ''}<br>Κέρδισες <em>● ${res.earned}</em> · Σύνολο ● ${total}</p>
+      <div class="row">${btn('miniAgain', 'Ξανά')}${btn('minis', 'Μενού')}</div></div>`,
+    first: () => 'miniAgain',
   },
 
   worlds: {
@@ -63,8 +91,8 @@ const SCREENS = {
 
   paused: {
     back: 'resume', keys: { KeyP: 'resume' },
-    html: () => `<div class="panel menu"><h1>Παύση</h1><div class="col">
-      ${btn('resume', 'Συνέχεια')}${btn('again', 'Ξανά')}${btn('levels', 'Πίστες')}${btn('settings', 'Ρυθμίσεις')}${btn('title', 'Μενού')}</div></div>`,
+    html: (_, { mini }) => `<div class="panel menu"><h1>Παύση</h1><div class="col">
+      ${btn('resume', 'Συνέχεια')}${btn(mini ? 'miniAgain' : 'again', 'Ξανά')}${mini ? btn('minis', 'Μίνι παιχνίδια') : btn('levels', 'Πίστες')}${btn('settings', 'Ρυθμίσεις')}${btn('title', 'Μενού')}</div></div>`,
   },
 
   results: {
@@ -159,6 +187,7 @@ export class Menus {
     this.focused()?.classList.remove('focus');
     if (!el) return;
     el.classList.add('focus');
+    el.scrollIntoView({ block: 'nearest' });
     const hint = this.root.querySelector('.hint');
     if (hint) hint.textContent = el.dataset.hint || '\u00a0';
   }
