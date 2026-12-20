@@ -9,6 +9,9 @@ const MAX_PARTICLES = 400;
 const SCRAPE_TRAUMA = 0.32;   // shake while the chassis scrapes along the ground
 const FIRE = ['#fff4b0', '#ffc030', '#ff6020', '#a02010', '#402018'];
 const CONFETTI = ['#ff4a4a', '#ffd21f', '#3ad04a', '#4aa8f0', '#ffffff', '#c04af0'];
+const EMBERS = ['#fff4b0', '#ffc030', '#ff8020'];
+const EXHAUST = { idle: 3, gas: 16 };   // smoke puffs per second
+const SPEED_LINES = 15;                 // m/s above which wind streaks trail the car
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -42,6 +45,8 @@ export class Fx {
     this.dust = [0, 0];   // fractional spawn counters per wheel
     this.sparks = 0;
     this.boosting = 0;
+    this.smoke = 0;
+    this.wind = 0;
   }
 
   reset() {
@@ -81,6 +86,8 @@ export class Fx {
 
   coin(e) {
     this.sparkle(e.x, e.y, 8, ['#ffe860', '#fff8c0', '#ffffff'], 4);
+    this.add({ kind: 'star', x: e.x, y: e.y, life: 0.3, size: 4, color: '#ffffff' });
+    this.add({ kind: 'ring', x: e.x, y: e.y, life: 0.25, size: 3, grow: 40, color: '#ffe860', fade: true });
     this.add({ kind: 'text', text: '+1', x: e.x - 0.4, y: e.y + 0.3, vy: 2.5, drag: 1.5, life: 0.8, color: '#ffd21f', fade: true });
   }
 
@@ -88,6 +95,10 @@ export class Fx {
     const n = clamp(Math.round(e.speed * 1.6), 3, 28);
     for (const w of run.car.wheels) for (let i = 0; i < n / 2; i++) this.dustPuff(w.body.x, w.body.y - w.radius + 0.1, rnd(-1, 1) * (2 + e.speed * 0.35), rnd(0.3, 1.3));
     if (e.speed > 6) this.shake.add(clamp((e.speed - 6) / 16, 0, 0.5));
+    if (e.speed > 8) {   // hard landing: a ring of dust spreading along the ground
+      const c = run.car.chassis;
+      this.add({ kind: 'ring', x: c.x, y: c.y - 0.5, life: 0.3, size: 6, grow: 70, color: this.pal.dust, fade: true, layer: 0, flat: true });
+    }
   }
 
   dustPuff(x, y, vx, vy) {
@@ -131,6 +142,12 @@ export class Fx {
     if (e.cause === 'lava') this.lavaBurst(e);
     this.flash = 1;
     this.shake.add(0.95);
+    this.add({ kind: 'ring', x: e.x, y: e.y, life: 0.35, size: 4, grow: 160, color: '#fff8e0', fade: true });
+    this.add({ kind: 'ring', x: e.x, y: e.y, life: 0.5, size: 2, grow: 90, color: '#ffc030', fade: true });
+    for (let i = 0; i < 26; i++) {
+      const a = rnd(0, Math.PI * 2), s = rnd(3, 12);
+      this.add({ kind: 'ember', x: e.x, y: e.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s + 3, g: 9, drag: 1.2, life: rnd(0.5, 1.4), color: pick(EMBERS) });
+    }
     this.add({ kind: 'fire', x: e.x, y: e.y, life: 0.55, size: 3, grow: 42 });
     for (let i = 0; i < 10; i++) {
       const a = rnd(0, Math.PI * 2), s = rnd(1, 6);
@@ -138,7 +155,7 @@ export class Fx {
     }
     for (let i = 0; i < 14; i++) {
       this.add({ x: e.x + rnd(-0.6, 0.6), y: e.y + rnd(-0.3, 0.6), vx: rnd(-1.5, 1.5) + e.vx * 0.1, vy: rnd(1, 3), g: -1, drag: 0.6,
-        life: rnd(1, 2.2), size: 3, grow: rnd(6, 14), color: pick(['#444', '#666', '#888']), fade: true, layer: 0 });
+        life: rnd(1.4, 2.8), size: 3, grow: rnd(6, 14), color: pick(['#2e2a30', '#444', '#5a5660', '#777']), fade: true, layer: 0 });
     }
     const colors = [run.car.spec.color, run.car.spec.color, '#3a3a42', '#5a5a62', '#c04010'];
     for (let i = 0; i < 28; i++) {
@@ -201,6 +218,23 @@ export class Fx {
       }
     });
 
+    if (!this.pal.airless && car.state === 'driving') {   // exhaust smoke from the back of the car
+      const c = car.chassis, rear = rearOf(car.spec), cos = Math.cos(c.angle), sin = Math.sin(c.angle);
+      this.smoke += (car.input.gas ? EXHAUST.gas : EXHAUST.idle) * dt;
+      for (; this.smoke >= 1; this.smoke--) {
+        this.add({ x: c.x + rear.x * cos - rear.y * sin, y: c.y + rear.x * sin + rear.y * cos, vx: -cos * rnd(0.5, 1.5) + c.vx * 0.4, vy: rnd(0.3, 0.9),
+          g: -0.8, drag: 2.5, life: rnd(0.4, 0.8), size: 1, grow: 7, color: pick(['#d8d8e0', '#b4b4bc', '#9a9aa4']), fade: true, layer: 0 });
+      }
+    }
+    if (speed > SPEED_LINES) {   // wind streaks at high speed
+      this.wind += (speed - SPEED_LINES) * 5 * dt;
+      for (; this.wind >= 1; this.wind--) {
+        const c = car.chassis;
+        this.add({ kind: 'streak', x: c.x + rnd(-2, 2), y: c.y + rnd(-1.2, 1.6), vx: c.vx * 0.2, life: rnd(0.1, 0.22), size: 6 + Math.floor(rnd(0, 10)),
+          color: '#ffffff', fade: true, layer: 1 });
+      }
+    }
+
     if (run.objects.some(o => o.on)) {   // on a boost pad
       this.boosting += 70 * dt;
       for (; this.boosting >= 1; this.boosting--) this.streaks(car.chassis.x - 0.5, car.chassis.y, 1);
@@ -229,9 +263,18 @@ export class Fx {
       if (p.kind === 'rect') {
         const s = Math.round(p.size + p.grow * p.age);
         ctx.fillRect(x - (s >> 1), y - (s >> 1), s, s);
-      } else if (p.kind === 'fire') {
-        ctx.fillStyle = FIRE[Math.min(4, Math.floor(f * 5))];
-        blockyDisc(ctx, x, y, Math.round(p.size + p.grow * p.age));
+      } else if (p.kind === 'fire') {   // two-tone ball: a hotter core inside
+        const k = Math.min(4, Math.floor(f * 5)), r = Math.round(p.size + p.grow * p.age);
+        ctx.fillStyle = FIRE[k]; blockyDisc(ctx, x, y, r);
+        if (k < 4 && r > 3) { ctx.fillStyle = FIRE[Math.max(0, k - 1)]; blockyDisc(ctx, x - 1, y - 1, Math.round(r * 0.55)); }
+      } else if (p.kind === 'ring') {
+        ring(ctx, x, y, Math.round(p.size + p.grow * p.age), p.flat);
+      } else if (p.kind === 'star') {
+        const arm = Math.max(1, Math.round(p.size * (1 - f)));
+        ctx.fillRect(x - arm, y, 2 * arm + 1, 1); ctx.fillRect(x, y - arm, 1, 2 * arm + 1);
+      } else if (p.kind === 'ember') {
+        ctx.fillStyle = f > 0.6 ? '#a02010' : p.color;
+        if ((p.age * 20 + p.x) % 3 > 0.6) ctx.fillRect(x, y, 1, 1);
       } else if (p.kind === 'debris') {
         const swap = Math.floor(p.angle / (Math.PI / 3)) % 2 !== 0;
         const w = swap ? p.h : p.size, h = swap ? p.size : p.h;
@@ -248,6 +291,27 @@ export class Fx {
     }
     ctx.globalAlpha = 1;
   }
+}
+
+// Pixel circle outline; `flat` squashes it into a ground-hugging ellipse.
+function ring(ctx, cx, cy, r, flat) {
+  const n = Math.max(12, Math.round(r * 4)), ry = flat ? r * 0.25 : r;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2;
+    ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * ry), 1, 1);
+  }
+}
+
+// Back end of the car body (m, car frame), where the exhaust comes out; cached per car.
+const rears = new WeakMap();
+function rearOf(spec) {
+  let r = rears.get(spec);
+  if (!r) {
+    const pts = spec.body.flat();
+    r = { x: Math.min(...pts.map(p => p.x)) + 0.05, y: Math.min(...pts.map(p => p.y)) + 0.12 };
+    rears.set(spec, r);
+  }
+  return r;
 }
 
 // Filled circle made of 2 px cells.

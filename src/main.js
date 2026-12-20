@@ -335,7 +335,7 @@ const MAX_STEPS = 6;
 let acc = 0, last = performance.now();
 
 function frame(now) {
-  const realDt = Math.min(0.1, (now - last) / 1000);
+  const realDt = Math.max(0, Math.min(0.1, (now - last) / 1000)); // the first rAF time can precede `last`
   last = now;
   if (realDt > 0) fx.fps += (1 / realDt - fx.fps) * 0.1;
   handleKeys();

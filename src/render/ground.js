@@ -25,6 +25,7 @@ const LOOKS = {
 };
 const LAVA_TOP = [['#fff0a0', '#ffc030'], ['#ffd860', '#ff9a28'], ['#ffc030', '#fff0a0']]; // top rows per frame
 const GLOW = [[1, 5, 0.38], [5, 9, 0.22], [9, 13, 0.1]];  // heat glow above lava: from, to (px), alpha
+const DEPTH = [[12, 0.12], [30, 0.14], [58, 0.16]];       // ground darkening: depth below the top (px), alpha
 
 // Seamless: features are drawn wrapped around the tile edges.
 const put = (g, color, x, y, w = 1, h = 1) => {
@@ -93,21 +94,32 @@ function buildTile(l, frame = 0) {
   return cv;
 }
 
-// Seamless dirt tile: speckles and a few stones, derived only from tile coordinates.
+// Seamless dirt tile (128 px, so the repeat is hard to spot): speckles, faint strata and
+// pebbles of several sizes lit from the top left, derived only from tile coordinates.
+const DIRT = 128;
 function buildDirt(ground) {
-  const cv = makeCanvas(TILE, TILE), g = cv.getContext('2d');
-  g.fillStyle = ground.fill; g.fillRect(0, 0, TILE, TILE);
-  for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
-    const h = hash(y * TILE + x + 77);
-    if (h < 0.07) g.fillStyle = ground.dark;
-    else if (h > 0.96) g.fillStyle = ground.light;
-    else continue;
-    g.fillRect(x, y, 1, 1);
+  const cv = makeCanvas(DIRT, DIRT), g = cv.getContext('2d');
+  const dot = (color, x, y, w = 1, h = 1) => {
+    g.fillStyle = color;
+    for (const ox of [0, -DIRT]) for (const oy of [0, -DIRT]) g.fillRect(x + ox, y + oy, w, h);
+  };
+  g.fillStyle = ground.fill; g.fillRect(0, 0, DIRT, DIRT);
+  for (let i = 0; i < 10; i++) {          // strata: short wavy dark streaks
+    const x = Math.floor(hash(i * 4 + 301) * DIRT), y = Math.floor(hash(i * 4 + 302) * DIRT), len = 10 + Math.floor(hash(i * 4 + 303) * 18);
+    for (let k = 0; k < len; k++) dot(ground.dark, x + k, y + Math.round(Math.sin(k * 0.35 + i) * 1.2));
   }
-  for (let i = 0; i < 7; i++) {
-    const x = Math.floor(hash(i * 3 + 1) * (TILE - 4)), y = Math.floor(hash(i * 3 + 2) * (TILE - 3));
-    g.fillStyle = ground.dark; g.fillRect(x, y + 1, 4, 2); g.fillRect(x + 1, y, 2, 4);
-    g.fillStyle = ground.stone; g.fillRect(x + 1, y + 1, 2, 2);
+  for (let y = 0; y < DIRT; y++) for (let x = 0; x < DIRT; x++) {
+    const h = hash(y * DIRT + x + 77);
+    if (h < 0.07) dot(ground.dark, x, y);
+    else if (h > 0.965) dot(ground.light, x, y);
+  }
+  for (let i = 0; i < 22; i++) {          // pebbles: dark rim, stone body, light top-left
+    const x = Math.floor(hash(i * 3 + 1) * DIRT), y = Math.floor(hash(i * 3 + 2) * DIRT);
+    const w = 2 + Math.floor(hash(i * 3 + 3) * 4), h = Math.max(2, w - 1 - (i % 2));
+    dot(ground.dark, x, y + 1, w + 2, h); dot(ground.dark, x + 1, y, w, h + 2);
+    dot(ground.stone, x + 1, y + 1, w, h);
+    dot(ground.light, x + 1, y + 1, Math.max(1, w - 2), 1);
+    if (w > 3) dot(ground.dark, x + w - 1, y + h - 1, 1, 1);
   }
   return cv;
 }
@@ -192,6 +204,22 @@ export function drawGround(ctx, run, pal, view, t = 0) {
     }
   }
 
+  // Depth: the ground darkens in dithered steps below the surface, so it reads as lit from above.
+  ctx.fillStyle = pal.shadow ?? '#1a1024';
+  for (const [d, alpha] of DEPTH) {
+    ctx.globalAlpha = alpha;
+    let x0 = 0, runTop = Infinity;
+    for (let c = 0; c <= W; c++) {
+      const top = c < W && tops[c] < H && surfs[c] !== 'lava' ? tops[c] : Infinity;
+      if (top !== runTop) {
+        if (runTop < H) ctx.fillRect(x0, runTop + d + 1, c - x0, H);
+        x0 = c; runTop = top;
+      }
+      if (top < H && (c & 1)) ctx.fillRect(c, top + d, 1, 1);   // dithered edge
+    }
+  }
+  ctx.globalAlpha = 1;
+
   // Surface band: 4 rows from the top, the last one ragged. Same-coloured neighbours share a rect.
   for (let c = 0; c < W; c++) hcol[c] = hash(camPxX + c);
   const grassRows = [grass.top, grass.mid, grass.mid, grass.edge];
@@ -215,8 +243,16 @@ export function drawGround(ctx, run, pal, view, t = 0) {
     const top = tops[c];
     if (top >= H) continue;
     const wx = camPxX + c;
-    if (!LOOKS[surfs[c]]) { // grass tufts
-      if (hash(wx + 9000) < 0.18) { ctx.fillStyle = grass.top; ctx.fillRect(c, top - 1, 1, 1); }
+    if (!LOOKS[surfs[c]]) { // grass blades of 1-3 px and, in some worlds, flowers
+      const h = hash(wx + 9000);
+      if (pal.flowers && h < 0.022) {
+        ctx.fillStyle = grass.mid; ctx.fillRect(c, top - 2, 1, 2);
+        ctx.fillStyle = pal.flowers[Math.floor(hash(wx + 9100) * pal.flowers.length)]; ctx.fillRect(c, top - 3, 1, 1);
+      } else if (pal.blades !== false && h < 0.3) {
+        const len = h < 0.06 ? 3 : h < 0.14 ? 2 : 1;
+        ctx.fillStyle = grass.mid; ctx.fillRect(c, top - len, 1, len);
+        ctx.fillStyle = grass.top; ctx.fillRect(c, top - len, 1, 1);
+      }
     } else if (surfs[c] === 'lava') {
       if (hash(wx * 7 + frame * 313) < 0.12) { ctx.fillStyle = '#ffe070'; ctx.fillRect(c, top - 1, 1 + (wx & 1), 1); }
       ctx.fillStyle = '#ff8a30';
@@ -269,4 +305,20 @@ export function drawLoops(ctx, run, pal, view) {
     ctx.strokeStyle = grass.mid; ctx.lineWidth = 2; ctx.stroke();
     ctx.strokeStyle = ground.dark; ctx.lineWidth = 1;
   }
+}
+
+// Soft shadow of the car on the ground under it, from the column tops of this frame's drawGround.
+// It shrinks and fades as the car rises, and is left out where the ground is above the car.
+const SHADOW_RANGE = 120;   // px of height over which the shadow fades out
+export function drawShadow(ctx, sx, sy, halfW) {
+  ctx.fillStyle = '#000';
+  for (let c = Math.max(0, sx - halfW); c <= Math.min(tops.length - 1, sx + halfW); c++) {
+    const top = tops[c], h = top - sy;
+    if (!(top < 1e9) || h < -4 || h > SHADOW_RANGE) continue;
+    const k = 1 - Math.max(0, h) / SHADOW_RANGE, edge = Math.abs(c - sx) / (halfW * (0.55 + 0.45 * k));
+    if (edge > 1) continue;
+    ctx.globalAlpha = Math.round((edge > 0.75 ? 0.14 : 0.28) * k * 20) / 20;
+    ctx.fillRect(c, top, 1, edge > 0.75 ? 1 : 2);
+  }
+  ctx.globalAlpha = 1;
 }

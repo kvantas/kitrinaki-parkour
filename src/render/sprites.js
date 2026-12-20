@@ -35,6 +35,33 @@ export function shade(hex, f) {
 
 const PX = 16;
 
+// Selective outline: pixels on the lower and side edges get the darkest tone ('o'), those that
+// only face the sky a softer one ('O'), so the body reads as lit from above.
+function outline(g, empty = c => c === '.') {
+  const H = g.length, W = g[0].length;
+  const out = g.map(r => r.map(c => (empty(c) ? '.' : c)));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (empty(g[y][x])) continue;
+    const open = (dx, dy) => empty(g[y + dy]?.[x + dx] ?? '.');
+    if (open(0, 1) || open(1, 0) || open(-1, 0)) out[y][x] = 'o';
+    else if (open(0, -1)) out[y][x] = 'O';
+  }
+  return out;
+}
+
+// Centre of the pixels drawn with `ch`, relative to the sprite origin (null if none).
+function centroid(rows, ch, origin) {
+  let n = 0, sx = 0, sy = 0;
+  rows.forEach((r, y) => r.forEach((c, x) => { if (c === ch) { n++; sx += x + 0.5; sy += y + 0.5; } }));
+  return n ? { x: sx / n - origin.x, y: sy / n - origin.y } : null;
+}
+
+// Body colours shared by every car: shading of the paint plus glass, driver and trim.
+const bodyColors = (c, extra = {}) => ({
+  Y: c, y: shade(c, 0.4), S: shade(c, 0.7), d: shade(c, -0.2), o: shade(c, -0.65), O: shade(c, -0.42),
+  w: '#6fc3f0', W: '#d0f0ff', h: '#d83a2a', s: '#f0b890', k: '#2a2630', g: '#a0a0a8', l: '#fffbd0', r: '#e02828', ...extra,
+});
+
 // --- Car body -------------------------------------------------------------
 // 45×19 px, origin (22, 14): chassis box and cabin of src/cars/specs.js at 16 px/m.
 export const CAR_ORIGIN = { x: 22, y: 14 };
@@ -66,18 +93,17 @@ function buildCar(color) {
   g[12][24] = 'g'; g[12][25] = 'g';
   for (let y = 12; y <= 13; y++) { g[y][42] = 'l'; g[y][43] = 'l'; g[y][0] = 'r'; g[y][1] = 'r'; }
   g[15][44] = 'g'; g[16][44] = 'g';
-  // outline = any pixel touching transparency
-  const out = g.map(r => [...r]);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (g[y][x] === '.') continue;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      if ((g[y + dy]?.[x + dx] ?? '.') === '.') out[y][x] = 'o';
-    }
-  }
-  return fromRows(out.map(r => r.join('')), {
-    Y: color, y: shade(color, 0.4), d: shade(color, -0.2), o: shade(color, -0.65),
-    w: '#6fc3f0', W: '#d0f0ff', h: '#d83a2a', s: '#f0b890', k: '#2a2630', g: '#a0a0a8', l: '#fffbd0', r: '#e02828',
-  });
+  // a bright highlight along the bonnet and roof line
+  for (let x = 3; x < 42; x++) if (g[11][x] === 'y' && x % 7 !== 0) g[11][x] = 'S';
+  for (let y = 1; y < 2; y++) for (let x = left(y) + 1; x < right(y) - 2; x++) if (g[y][x] === 'y') g[y][x] = 'S';
+  return finishBody(outline(g), color, {}, CAR_ORIGIN);
+}
+
+function finishBody(rows, color, extra, origin) {
+  return {
+    canvas: fromRows(rows.map(r => r.join('')), bodyColors(color, extra)),
+    origin, brake: centroid(rows, 'r', origin), head: centroid(rows, 'l', origin),
+  };
 }
 
 // --- Other cars: rasterised from the physics body polygons at 16 px/m, so the sprite fits
@@ -168,23 +194,11 @@ function buildCarFrom(spec) {
   for (const w of spec.wheels) {
     cells((x, y, X, Y) => { if (g[y][x] !== '.' && g[y][x] !== 'x' && Math.hypot(X - w.x, Y - w.y) * PX < w.radius * PX + 1) g[y][x] = 'k'; });
   }
-  // outline = any pixel touching transparency (hollow cells count as transparent)
-  const empty = c => c === '.' || c === 'x';
-  const out = g.map(r2 => r2.map(c => (c === 'x' ? '.' : c)));
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    if (empty(g[y][x])) continue;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      if (empty(g[y + dy]?.[x + dx] ?? '.')) out[y][x] = 'o';
-    }
-  }
+  // a highlight one pixel below the light top edge, on the paint only
+  cells((x, y) => { if (g[y][x] === 'Y' && g[y - 1]?.[x] === 'y' && (x * 5 + y) % 11 > 2) g[y][x] = 'S'; });
   const c = spec.color;
-  return {
-    canvas: fromRows(out.map(r2 => r2.join('')), {
-      Y: c, y: shade(c, 0.4), d: shade(c, -0.2), o: shade(c, -0.65), a: look.accent, A: shade(look.accent, -0.3),
-      w: '#6fc3f0', W: '#d0f0ff', h: look.helmet, s: '#f0b890', k: '#2a2630', g: '#a0a0a8', l: '#fffbd0', r: '#e02828',
-    }),
-    origin: { x: ox, y: oy },
-  };
+  return finishBody(outline(g, ch => ch === '.' || ch === 'x'), c,
+    { a: look.accent, A: shade(look.accent, -0.3), h: look.helmet }, { x: ox, y: oy });
 }
 
 // --- Wheel: 24 rotation frames per radius, drawn per pixel so every angle is clean ----
@@ -262,10 +276,10 @@ const cache = new Map();
 // Sprites for a car spec (cached by car id): body + its origin, wheel frames, and the shared extras.
 export function getSprites(spec) {
   if (cache.has(spec.id)) return cache.get(spec.id);
-  const body = spec.id === 'kitrinaki' ? { canvas: buildCar(spec.color), origin: CAR_ORIGIN } : buildCarFrom(spec);
+  const body = spec.id === 'kitrinaki' ? buildCar(spec.color) : buildCarFrom(spec);
   const R = spec.wheels[0].radius * PX + 0.2;
   const s = {
-    car: body.canvas, carOrigin: body.origin,
+    car: body.canvas, carOrigin: body.origin, lights: { brake: body.brake, head: body.head },
     wheel: Array.from({ length: WHEEL_FRAMES }, (_, i) => buildWheelFrame(i, R, !!LOOKS[spec.id]?.chunky)),
     coin: Array.from({ length: 6 }, (_, i) => buildCoinFrame(i)),
     flag: {

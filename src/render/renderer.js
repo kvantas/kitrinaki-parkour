@@ -4,7 +4,8 @@
 import { groundAt } from '../game/terrain.js';
 import { paletteFor } from './palettes.js';
 import { sceneFor, drawParallax } from './parallax.js';
-import { drawGround, drawLoops } from './ground.js';
+import { drawGround, drawLoops, drawShadow } from './ground.js';
+import { drawWeather } from './weather.js';
 import { drawObjects, interpolated } from './objects.js';
 import { getSprites, wheelFrame } from './sprites.js';
 import { drawDebug } from './debugOverlay.js';
@@ -32,8 +33,13 @@ export function render(ctx, run, alpha, fx, mini = null) {
   ctx.imageSmoothingEnabled = false;
 
   drawParallax(ctx, sceneFor(pal), run.camera.x, run.camera.y, run.trackDef.start.y + 1.5, fx.t);
+  drawWeather(ctx, pal.weather, view, fx.t, 0);
   drawGround(ctx, run, pal, view, fx.t);
   drawLoops(ctx, run, pal, view);
+  if (run.car.state === 'driving') {
+    const c = interpolated(run.car.chassis, alpha);
+    drawShadow(ctx, view.sx(c.x), view.sy(c.y), Math.round(sprites.car.width * 0.5));
+  }
   drawObjects(ctx, run, view, alpha, fx.t);
   drawFlags(ctx, run, sprites, view, fx.t);
   drawCoins(ctx, run, sprites, view, fx.t);
@@ -44,8 +50,9 @@ export function render(ctx, run, alpha, fx, mini = null) {
     drawCar(ctx, mini.ghost, getSprites(mini.ghost.car.spec), view, alpha);
     ctx.globalAlpha = 1;
   }
-  drawCar(ctx, run, sprites, view, alpha);
+  drawCar(ctx, run, sprites, view, alpha, pal);
   fx.draw(ctx, view, 1);
+  drawWeather(ctx, pal.weather, view, fx.t, 1);
 
   if (fx.flash > 0) {
     ctx.globalAlpha = Math.ceil(fx.flash * 4) / 5;
@@ -56,14 +63,31 @@ export function render(ctx, run, alpha, fx, mini = null) {
   if (fx.debug) drawDebug(ctx, run, view, alpha, fx.fps);
 }
 
-function drawCar(ctx, run, sprites, view, alpha) {
+// Headlight beam: strips widening ahead of the lamp, faint enough to read as light.
+const BEAM = 6;
+function drawBeam(ctx, head) {
+  ctx.fillStyle = '#fff6c8';
+  for (let k = 0; k < BEAM; k++) {
+    ctx.globalAlpha = 0.16 - k * 0.022;
+    ctx.fillRect(Math.round(head.x) + 1 + k * 7, Math.round(head.y) - 1 - k, 7, 2 + 2 * k);
+  }
+}
+
+function drawCar(ctx, run, sprites, view, alpha, pal = null) {
   const car = run.car;
   if (car.state === 'driving') {
-    const c = interpolated(car.chassis, alpha);
+    const c = interpolated(car.chassis, alpha), { brake, head } = sprites.lights;
+    const a0 = ctx.globalAlpha;
     ctx.save();
     ctx.translate(view.sx(c.x), view.sy(c.y));
     ctx.rotate(-c.angle);
+    if (pal?.night && head) { drawBeam(ctx, head); ctx.globalAlpha = a0; }
     ctx.drawImage(sprites.car, -sprites.carOrigin.x, -sprites.carOrigin.y);
+    if (brake && car.input?.brake) {   // brake lights glow
+      const bx = Math.round(brake.x), by = Math.round(brake.y);
+      ctx.globalAlpha = a0 * 0.45; ctx.fillStyle = '#ff3a2a'; ctx.fillRect(bx - 3, by - 2, 4, 4);
+      ctx.globalAlpha = a0; ctx.fillStyle = '#ffb0a0'; ctx.fillRect(bx - 1, by - 1, 2, 2);
+    }
     ctx.restore();
   }
   for (const w of car.wheels) {
@@ -71,6 +95,13 @@ function drawCar(ctx, run, sprites, view, alpha) {
     const frame = wheelFrame(sprites, p.angle);
     ctx.drawImage(frame, view.sx(p.x) - frame.width / 2, view.sy(p.y) - frame.height / 2);
   }
+}
+
+// Four-point sparkle: a plus whose arms are `arm` px long.
+export function sparkle(ctx, x, y, arm, color = '#ffffff') {
+  ctx.fillStyle = color;
+  ctx.fillRect(x - arm, y, 2 * arm + 1, 1);
+  ctx.fillRect(x, y - arm, 1, 2 * arm + 1);
 }
 
 function drawCoins(ctx, run, sprites, view, t) {
@@ -81,7 +112,10 @@ function drawCoins(ctx, run, sprites, view, t) {
     const x = view.sx(c.x);
     if (x < -8 || x > W + 8) continue;
     const frame = sprites.coin[Math.floor(t * 9 + i * 0.7) % sprites.coin.length];
-    ctx.drawImage(frame, x - 6, view.sy(c.y) - 6 + Math.round(Math.sin(t * 3 + c.x)));
+    const y = view.sy(c.y) - 6 + Math.round(Math.sin(t * 3 + c.x));
+    ctx.drawImage(frame, x - 6, y);
+    const glint = (t * 0.8 + i * 0.37) % 2.4;   // now and then a glint runs over the coin
+    if (glint < 0.2) sparkle(ctx, x - 3, y + 3, glint < 0.1 ? 1 : 2);
   }
 }
 
