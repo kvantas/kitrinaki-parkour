@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultSave } from '../src/core/save.js';
-import { levelCode, codeLevel, enterCode } from '../src/game/codes.js';
+import { levelCode, codeLevel, enterCode, CHEAT_CODE } from '../src/game/codes.js';
 import { isUnlocked, worldOpen } from '../src/game/progress.js';
 import { LEVEL_LIST, LEVELS } from '../src/levels/index.js';
 import { levelNeeds, missingNeeds, blockingNeed, gateTip, gateAdvice, contraptionTip } from '../src/game/needs.js';
@@ -93,4 +93,18 @@ test('needs: a hint before a launch button, a drawbridge button and an elevator'
   assert.equal(at('t-piston', 8), '');
   assert.match(at('t-drawbridge', 20), /διακόπτη/);
   assert.match(at('t-elevator', 30), /Ασανσέρ/);
+});
+
+test('cheat code: every level open, every car owned and fully upgraded, never a level code', async () => {
+  const { carUnlocked, upgradeLevel } = await import('../src/game/shop.js');
+  const { UPGRADES, MAX_LEVEL } = await import('../src/cars/upgrades.js');
+  assert.equal(codeLevel(CHEAT_CODE), null);
+  const save = defaultSave();
+  assert.deepEqual(enterCode(save, CHEAT_CODE), { ok: true, cheat: true });
+  assert.ok(LEVEL_LIST.every(l => isUnlocked(save, l.id)));
+  for (const car of Object.values(CARS)) {
+    assert.ok(save.cars.owned.includes(car.id) && carUnlocked(save, car.id), car.id);
+    for (const u of UPGRADES) assert.equal(upgradeLevel(save, car.id, u.id), MAX_LEVEL);
+  }
+  assert.equal(save.coins, 0);
 });

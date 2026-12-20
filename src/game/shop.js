@@ -6,12 +6,12 @@ import { UPGRADES, MAX_LEVEL, upgradePrice, applyUpgrades } from '../cars/upgrad
 
 const fail = reason => ({ ok: false, reason });
 
-// Secret cars show up once their challenge is met (e.g. 50 flips).
+// Secret cars show up once their challenge is met (e.g. 50 flips), or once owned (cheat code).
+export const owns = (save, id) => save.cars.owned.includes(id);
 export const carUnlocked = (save, id) => {
   const s = CARS[id]?.secret;
-  return !!CARS[id] && (!s || (save.stats[s.stat] ?? 0) >= s.count);
+  return !!CARS[id] && (!s || owns(save, id) || (save.stats[s.stat] ?? 0) >= s.count);
 };
-export const owns = (save, id) => save.cars.owned.includes(id);
 
 export function buyCar(save, id) {
   const car = CARS[id];

@@ -224,6 +224,7 @@ function act(name, arg) {
       const res = enterCode(save, menus.data.code);
       if (res.ok) persist();
       const msg = !res.ok ? 'Λάθος κωδικός. Δοκίμασε ξανά!'
+        : res.cheat ? 'Κόλπο! Άνοιξαν όλες οι πίστες και όλα τα αμάξια, με όλες τις αναβαθμίσεις στο τέρμα!'
         : res.opened ? `Άνοιξαν οι πίστες μέχρι την ${res.levelId}!` : `Η πίστα ${res.levelId} ήταν ήδη ανοιχτή.`;
       return menus.refresh({ code: '', msg, ok: res.ok }, 'digit');
     }
