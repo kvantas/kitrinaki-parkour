@@ -104,6 +104,7 @@ export function climbGate(need, level, opts = {}) {
   const zone = LIFT_W + pieces[1].len + 12;
   return {
     pieces, len, angle,
+    coins: x => [0.25, 0.5, 0.75].map(f => ({ x: x + LIFT_W + pieces[1].len * f, h: 1.2 })).concat({ x: x + LIFT_W + pieces[1].len + 6, h: 1.5 }),
     objects: x => [
       { type: 'gate', kind: 'climb', x: x - 12, need, level, len: zone + 12, watch: x + LIFT_W },
       // an icy deck under an ice climb, or the car would gather speed on grippy metal first
@@ -112,23 +113,54 @@ export function climbGate(need, level, opts = {}) {
   };
 }
 
+// ── Drop gates ───────────────────────────────────────────────────────────────────────────────
+// A tall lift up onto a short deck, then a sheer cliff back down to the same level: landing on flat
+// ground after falling h metres hits at √(2gh) whatever the car does, and a car explodes above its
+// maxLanding (cars/specs.js LANDING: 15 m/s + 1.5 per suspension level). HEIGHTS[level] is calibrated
+// by tools/caldrops.mjs so `level` lands below its limit and `level − 1` above it.
+export const DROPS = { deck: 16, floor: 60, liftSpeed: 4, heights: [null, 13.1, 15.7, 18.6, 21.7] };
+
+export function dropPieces(height) {
+  return [
+    { type: 'gap', len: LIFT_W, rise: height },
+    { type: 'flat', len: DROPS.deck, surface: 'asphalt' },
+    { type: 'drop', height, len: 0 },
+    { type: 'flat', len: DROPS.floor },
+  ];
+}
+
+// → { pieces, len, objects(x), coins(x) } for a drop needing suspension `level`, like climbGate.
+export function dropGate(level) {
+  const height = DROPS.heights[level];
+  if (!height) throw new Error(`no calibrated drop for suspension level ${level}`);
+  const pieces = dropPieces(height), len = pieces.reduce((s, p) => s + p.len, 0);
+  const cliff = LIFT_W + DROPS.deck;
+  return {
+    pieces, len, height,
+    objects: x => [
+      { type: 'gate', kind: 'drop', x: x - 12, need: 'suspension', level, len: cliff + 50 + 12, watch: x + LIFT_W },
+      { type: 'elevator', x, w: LIFT_W, speed: DROPS.liftSpeed },
+    ],
+    // two on the deck, two on the way down
+    coins: x => [{ x: x + LIFT_W + 5, h: 1.2 }, { x: x + LIFT_W + 10, h: 1.2 }, { x: x + cliff + 5, h: 6 }, { x: x + cliff + 10, h: 3 }],
+  };
+}
+
 const pieceLen = p => (p.type === 'loop' ? (p.len ?? 4) : p.len);
 
-// A level with a climb gate inserted before its final straight: 60 m of flat to stop on before the
-// lift, then the climb and its downhill. Everything past the insertion point (coins, objects,
-// checkpoints, finishX) moves on by the inserted length, so the end of the level is unchanged.
-// Adds four coins up the climb and sets `targetTime`.
-export function withClimb(def, need, level, targetTime) {
-  const g = climbGate(need, level), last = def.pieces.length - 1;
-  if (def.pieces[last].type !== 'flat') throw new Error(`${def.id}: withClimb needs a final flat`);
+// A level with a gate (climbGate / dropGate) inserted before its final straight: 60 m of flat to
+// stop on before the lift, then the gate's pieces. Everything past the insertion point (coins,
+// objects, checkpoints, finishX) moves on by the inserted length, so the end of the level is
+// unchanged. Adds the gate's coins (keeping ≤ 60) and sets `targetTime`.
+export function withGate(def, g, targetTime) {
+  const last = def.pieces.length - 1;
+  if (def.pieces[last].type !== 'flat') throw new Error(`${def.id}: withGate needs a final flat`);
   const at = def.start.x + def.pieces.slice(0, last).reduce((s, p) => s + pieceLen(p), 0);
   const runup = 60, x = at + runup, add = runup + g.len;
   const move = v => (v > at ? Math.round((v + add) * 10) / 10 : v);
   const coins = (def.coins ?? []).map(c => (c.row ? { row: { ...c.row, x: move(c.row.x) } } : { ...c, x: move(c.x) }));
-  const slope = g.pieces[1], room = 60 - coins.reduce((n, c) => n + (c.row ? c.row.count : 1), 0); // levels keep ≤ 60 coins
-  const extra = [0.25, 0.5, 0.75].map(f => ({ x: Math.round((x + LIFT_W + slope.len * f) * 10) / 10, h: 1.2 }));
-  extra.push({ x: Math.round((x + LIFT_W + slope.len + 6) * 10) / 10, h: 1.5 });
-  coins.push(...extra.slice(0, Math.max(0, room)));
+  const room = 60 - coins.reduce((n, c) => n + (c.row ? c.row.count : 1), 0); // levels keep ≤ 60 coins
+  coins.push(...g.coins(x).map(c => ({ ...c, x: Math.round(c.x * 10) / 10 })).slice(0, Math.max(0, room)));
   const objects = (def.objects ?? []).map(o => ({ ...o, x: move(o.x), ...(o.button !== undefined ? { button: move(o.button) } : {}) }));
   return {
     ...def, targetTime,
@@ -138,3 +170,6 @@ export function withClimb(def, need, level, targetTime) {
     ...(def.finishX !== undefined ? { finishX: move(def.finishX) } : {}),
   };
 }
+
+export const withClimb = (def, need, level, targetTime) => withGate(def, climbGate(need, level), targetTime);
+export const withDrop = (def, level, targetTime) => withGate(def, dropGate(level), targetTime);

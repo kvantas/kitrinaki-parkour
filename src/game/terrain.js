@@ -9,6 +9,7 @@
 //       { type: 'bumps',   len, height, count },
 //       { type: 'gap',     len, rise = 0 },        pit; ground continues len further on
 //       { type: 'steps',   len, rise, count },     stairs with vertical risers (rise < 0 = down)
+//       { type: 'drop',    height },               vertical cliff down
 //       { type: 'loop',    radius, len = 4 },      360° loop; ground continues straight under it
 //       { type: 'lava',    len, depth = 1.5 },     pool sunk into the ground; touching it = explosion
 //   ], surface }
@@ -96,6 +97,10 @@ export function buildTerrain(def) {
         polylines.push(line);
         x += p.len; y += p.rise ?? 0;
         line = newLine(P(x, bottom), P(x, y));
+        break;
+      case 'drop':
+        y -= p.height;
+        line.push(P(x, y));
         break;
       case 'lava': {
         const d = p.depth ?? 1.5;

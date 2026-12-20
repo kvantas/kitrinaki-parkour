@@ -2,7 +2,7 @@
 // Format: see world1.js. Here a piece may carry `at: 'name'`; marks(pieces) maps names to the
 // piece's start x, so coins, checkpoints and objects can be placed relative to the track.
 
-import { jumpGate, withClimb } from './gates.js';
+import { jumpGate, withClimb, withDrop } from './gates.js';
 
 const marks = pieces => {
   const m = {};
@@ -479,4 +479,9 @@ const CLIMBS = {
   '2-4': ['engine', 1, 107],
   '2-7': ['engine', 2, 124],
 };
-export const WORLD2 = RAW.map(l => (CLIMBS[l.id] ? withClimb(l, ...CLIMBS[l.id]) : l));
+// Cliffs that need the suspension upgrade: [level, targetTime].
+const CLIFFS = {
+  '2-2': [1, 95],
+  '2-5': [2, 87],
+};
+export const WORLD2 = RAW.map(l => (CLIMBS[l.id] ? withClimb(l, ...CLIMBS[l.id]) : CLIFFS[l.id] ? withDrop(l, ...CLIFFS[l.id]) : l));

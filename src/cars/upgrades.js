@@ -2,6 +2,7 @@
 // Pure functions: a spec goes in, a new spec comes out.
 
 import { Polygon } from '../physics/shapes.js';
+import { LANDING } from './specs.js';
 
 export const MAX_LEVEL = 5;
 const BASE_PRICE = 40;   // coins for level 1 on the starter car
@@ -10,7 +11,7 @@ const GROWTH = 1.6;      // each level costs ×1.6 the one before
 export const UPGRADES = [
   { id: 'engine', name: 'Μηχανή', desc: 'Περισσότερη δύναμη και ταχύτητα' },
   { id: 'grip', name: 'Λάστιχα', desc: 'Πιάνουν καλύτερα στις ανηφόρες' },
-  { id: 'suspension', name: 'Ανάρτηση', desc: 'Πιο μαλακές προσγειώσεις' },
+  { id: 'suspension', name: 'Ανάρτηση', desc: 'Αντέχει πιο σκληρές προσγειώσεις' },
   { id: 'air', name: 'Αέρας', desc: 'Γυρίζεις πιο γρήγορα στον αέρα' },
   { id: 'magnet', name: 'Μαγνήτης', desc: 'Μαζεύεις νομίσματα από πιο μακριά' },
 ];
@@ -37,6 +38,7 @@ export function applyUpgrades(spec, levels = {}) {
       upper: spec.suspension.upper + 0.01 * s,
       damping: spec.suspension.damping * (1 + 0.05 * s),
     },
+    maxLanding: (spec.maxLanding ?? LANDING.base) + LANDING.perLevel * s,
     airControl: spec.airControl * (1 + 0.1 * a),
     maxAirSpin: spec.maxAirSpin + 0.25 * a,
     magnet: (spec.magnet ?? 1) + 0.4 * m,
@@ -65,12 +67,12 @@ export function carNumbers(spec) {
     topSpeed: spec.engine.maxWheelSpeed * r,                               // m/s
     accel: (driven * spec.engine.torque / r) / totalMass(spec),            // m/s² at launch
     grip: spec.grip,
-    suspension: spec.suspension.upper - spec.suspension.lower,             // m of travel
+    suspension: spec.maxLanding ?? LANDING.base,                           // m/s of landing it survives
     air: spec.airControl / carInertia(spec),                               // rad/s² of air spin
   };
 }
 
-const RANGES = { topSpeed: [8, 28], accel: [2.5, 7], grip: [0.5, 1.5], suspension: [0.1, 0.6], air: [0.5, 3] };
+const RANGES = { topSpeed: [8, 28], accel: [2.5, 7], grip: [0.5, 1.5], suspension: [12, 24], air: [0.5, 3] };
 export const STAT_NAMES = { topSpeed: 'Ταχύτητα', accel: 'Επιτάχυνση', grip: 'Κράτημα', suspension: 'Ανάρτηση', air: 'Αέρας' };
 
 // 0..1 per stat, for bars.

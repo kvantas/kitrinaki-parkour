@@ -22,7 +22,7 @@
 //   { type: 'drawbridge', x, len, button, time = 1.2, open = 0 }
 //       a road plate that slides out across a level pit (x … x+len) once a wheel presses the button
 //       at x = button; with open > 0 it slides back `open` s after it is fully out
-//   { type: 'gate',     x, kind: 'jump' | 'climb', need: 'engine' | 'grip', level, len = 60, watch = x }
+//   { type: 'gate',     x, kind: 'jump' | 'climb' | 'drop', need: 'engine' | 'grip' | 'suspension', level, len = 60, watch = x }
 //       upgrade sign: the obstacle in the next `len` m needs that upgrade on the Κιτρινάκι
 //       (tests/levels.test.js proves level passes and level − 1 fails). No physics; rolling back
 //       or crashing past `watch` counts as failing it (for the hint). Built by levels/gates.js.

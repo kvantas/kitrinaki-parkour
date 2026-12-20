@@ -24,7 +24,7 @@ import * as fullscreen from './ui/fullscreen.js';
 import { fitScale, needsRotate } from './ui/layout.js';
 import { setupPedals, detectTouch } from './ui/touch.js';
 import { Tutorial, hintText, wantsTutorial } from './game/tutorial.js';
-import { gateTip, gateAdvice, contraptionTip } from './game/needs.js';
+import { gateTip, gateAdvice, landingAdvice, contraptionTip } from './game/needs.js';
 import { enterCode } from './game/codes.js';
 
 const canvas = document.getElementById('game');
@@ -186,7 +186,7 @@ function finishRun() {
   if (r.finished && recorder) offerGhost(save, levelId, recorder, r.time, carUsed);
   awards();
   persist();
-  if (!r.finished) return setMode('lost', { hasCheckpoint: !!run.checkpoint, advice: gateAdvice(gateFail, save, carUsed) });
+  if (!r.finished) return setMode('lost', { hasCheckpoint: !!run.checkpoint, advice: gateAdvice(gateFail, save, carUsed) ?? landingAdvice(run.car.cause) });
   const next = nextLevelId(levelId);
   setMode('results', { r, rec, total: save.coins, hasNext: !!next && isUnlocked(save, next), nextId: next });
 }
@@ -393,7 +393,8 @@ function frame(now) {
 
 // ?level=1-2 is a developer shortcut: start that level directly, ignoring locks.
 const params = new URLSearchParams(location.search), wanted = params.get('level');
-if (LEVELS[wanted]) startLevel(wanted, undefined, CARS[params.get('car')]?.id); else { startAttract(); toTitle(); } // &car=mini tries any car
+const startX = Number(params.get('x')) || undefined; // &car=mini tries any car, &x=420 starts at track x
+if (LEVELS[wanted]) startLevel(wanted, startX && { startX }, CARS[params.get('car')]?.id); else { startAttract(); toTitle(); }
 requestAnimationFrame(frame);
 
 // Handy for debugging from the console.

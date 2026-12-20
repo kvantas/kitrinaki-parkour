@@ -132,7 +132,7 @@ test('nextGoal: a car can be next, secret cars only when unlocked, null when all
 // 2 levels with an unbroken streak. The selected car is always the newest paid car.
 // Two players: the upgrader greedily buys whatever nextGoal names (so it maxes a car before the next);
 // the collector buys the next car as soon as it can, and upgrades only up to level 2 meanwhile.
-// Both buy the engine level an upgrade gate needs (nextGoal names it first). `blocked` counts levels
+// Both buy the upgrade level a gate needs (nextGoal names it first). `blocked` counts levels
 // reached without the Κιτρινάκι upgrade their gates need (the player would have to grind).
 const TRICKS = 25, MINI_COINS = 40;
 function simulate(collector = false) {
@@ -176,7 +176,7 @@ function simulate(collector = false) {
     }
     const g = nextGoal(s);
     if (g) out.drySpell = Math.max(out.drySpell, sinceBuy);
-    if (g?.stat) out.worstUpgrade = Math.max(out.worstUpgrade, g.short);
+    if (g?.stat && i < LEVEL_LIST.length - 1) out.worstUpgrade = Math.max(out.worstUpgrade, g.short); // after the last level no income follows
     if (i % 8 === 7) out.carsAtWorldEnd.push(paidCars());
   });
   out.metaShare = metaCoins / s.stats.coinsEarned;

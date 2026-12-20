@@ -5,6 +5,7 @@
 import { Circle, Polygon } from '../physics/shapes.js';
 import { GROUND, LOOP_A, CAR } from './layers.js';
 import { surfaceOf } from './surfaces.js';
+import { LANDING } from '../cars/specs.js';
 
 const AIR_DENSITY = 1.2;      // kg/m³
 const UPSIDE_DOWN_COS = -0.5; // more than 120° from upright
@@ -48,6 +49,8 @@ export class Car {
     this.bothHeld = false;  // gas and brake were both held last step (a hop needs a fresh press)
     this.hopWall = 0;       // ±1 while a hop waits to push the car over the wall it started against
     this.onHop = null;
+    this.air = null;        // chassis velocity on the last airborne step { vx, vy }, or null on the ground
+    this.hardest = 0;       // hardest landing so far (m/s into the ground)
     const group = -(nextGroup++); // car parts never collide with each other
     const filter = { group, category: CAR, mask: GROUND | LOOP_A };
 
@@ -100,6 +103,8 @@ export class Car {
     if (this.state !== 'driving') return;
     if (this.touchesDeadly()) return this.explode('lava');
     this.checkUpsideDown(dt);
+    if (this.state !== 'driving') return;
+    this.checkLanding();
     if (this.state !== 'driving') return;
 
     const { engine } = this.spec, input = this.input;
@@ -188,6 +193,41 @@ export class Car {
       t += roll * (n / dt) * w.radius;
     }
     if (t) w.body.applyTorque(-t * Math.max(-1, Math.min(1, spin)));
+  }
+
+  // Landing speed: the chassis velocity on its last airborne step, relative to what it lands on,
+  // along the ground normal. Only ground-like surfaces count (normal > 60° up): hitting a wall is not a landing.
+  checkLanding() {
+    if (this.airborne) { this.air = { vx: this.chassis.vx, vy: this.chassis.vy }; return; }
+    if (!this.air) return;
+    let best = null;
+    for (const b of this.bodies) {
+      for (const k of b.contacts) {
+        const s = k.bodyB === b ? 1 : -1, nx = s * k.nx, ny = s * k.ny, g = k.bodyB === b ? k.bodyA : k.bodyB;
+        if (ny > 0.5 && (!best || ny > best.ny)) best = { nx, ny, g };
+      }
+    }
+    const v = this.air;
+    this.air = null;
+    if (!best) return;
+    const vx = v.vx - best.g.vx, vy = v.vy - best.g.vy;
+    // A normal against the motion is a lip or a step face met head-on: count only the drop.
+    const nx = best.nx * vx < 0 ? 0 : best.nx, ny = nx ? best.ny : 1;
+    const speed = -(vx * nx + vy * ny);
+    this.lastLanding = speed;
+    this.hardest = Math.max(this.hardest, speed);
+    if (speed > (this.spec.maxLanding ?? LANDING.base)) return this.explode('landing');
+    if (speed > LANDING.soak) this.soak(nx, ny, best.g);
+  }
+
+  // A landing the car survives is soaked up by the suspension: what is left of the fall (over
+  // LANDING.soak m/s) and the spin the impact gave it go, so a hard landing does not bounce the car over.
+  soak(nx, ny, g) {
+    for (const b of this.bodies) {
+      const vn = (b.vx - g.vx) * nx + (b.vy - g.vy) * ny;
+      if (vn < -LANDING.soak) { b.vx += (-LANDING.soak - vn) * nx; b.vy += (-LANDING.soak - vn) * ny; }
+    }
+    this.chassis.w = Math.max(-1, Math.min(1, this.chassis.w));
   }
 
   touchesDeadly() {

@@ -4,7 +4,7 @@
 // The levels are built with a small track builder that keeps the running x, so contraptions and
 // coins sit exactly where the pieces are.
 
-import { jumpGate, withClimb } from './gates.js';
+import { jumpGate, withClimb, withDrop } from './gates.js';
 
 function track() {
   const t = {
@@ -246,4 +246,9 @@ const CLIMBS = {
   '6-5': ['engine', 2, 92],
   '6-7': ['engine', 2, 136],
 };
-export const WORLD6 = RAW.map(l => (CLIMBS[l.id] ? withClimb(l, ...CLIMBS[l.id]) : l));
+// Cliffs that need the suspension upgrade: [level, targetTime].
+const CLIFFS = {
+  '6-1': [3, 77],
+  '6-4': [4, 106],
+};
+export const WORLD6 = RAW.map(l => (CLIMBS[l.id] ? withClimb(l, ...CLIMBS[l.id]) : CLIFFS[l.id] ? withDrop(l, ...CLIFFS[l.id]) : l));

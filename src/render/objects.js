@@ -220,13 +220,15 @@ function drawDrawbridge(ctx, run, o, view, alpha) {
 }
 
 // ── upgrade gate sign ─────────────────────────────────────
-// Yellow board on a post: a gear (engine) or a tyre (grip), then one pip per level needed.
+// Yellow board on a post: a gear (engine), a tyre (grip) or a spring (suspension), then one pip per level needed.
 const gateSprite = (need, level) => sprite(`gate${need}${level}`, 12 + 5 * level, 12, (g, W, H) => {
   rect(g, '#2a2630', 0, 0, W, H);
   rect(g, '#f2c230', 1, 1, W - 2, H - 2);
-  const icon = need === 'engine'
-    ? ['.#.#.', '#####', '##.##', '#####', '.#.#.']
-    : ['.###.', '#...#', '#.#.#', '#...#', '.###.'];
+  const icon = {
+    engine: ['.#.#.', '#####', '##.##', '#####', '.#.#.'],
+    grip: ['.###.', '#...#', '#.#.#', '#...#', '.###.'],
+    suspension: ['#####', '...#.', '.#...', '...#.', '#####'],
+  }[need];
   icon.forEach((row, y) => [...row].forEach((c, x) => c === '#' && rect(g, '#2a2630', 3 + x, 3 + y, 1, 1)));
   for (let i = 0; i < level; i++) rect(g, '#c42020', 11 + 5 * i, 4, 3, 4);
 });

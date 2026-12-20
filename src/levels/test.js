@@ -1,7 +1,7 @@
 // Developer test levels, one per mechanic. Reachable with ?level=t-ice etc., but not listed in the
 // menus (they are in LEVELS, not LEVEL_LIST). Format: see world1.js; objects: see game/objects.js.
 
-import { jumpGate, climbGate } from './gates.js';
+import { jumpGate, climbGate, dropGate } from './gates.js';
 
 const base = { start: { x: 0, y: 0 }, killY: -20, checkpoints: [] };
 
@@ -196,10 +196,11 @@ export const TEST_LEVELS = [
   gateLevel('t-gate-moon', 'Δοκιμή: πύλη στο φεγγάρι', 3, { gravity: 3.24 }),
   climbLevel('t-climb', 'Δοκιμή: ανηφόρα μηχανής', 'engine', 2),
   climbLevel('t-climb-ice', 'Δοκιμή: ανηφόρα στον πάγο', 'grip', 2),
+  climbLevel('t-drop', 'Δοκιμή: γκρεμός', 'suspension', 2),
 ];
 
 function climbLevel(id, name, need, level) {
-  const g = climbGate(need, level);
+  const g = need === 'suspension' ? dropGate(level) : climbGate(need, level);
   return {
     ...base, id, name, targetTime: 60, killY: -10,
     pieces: [{ type: 'flat', len: 60 }, ...g.pieces, { type: 'flat', len: 40 }],

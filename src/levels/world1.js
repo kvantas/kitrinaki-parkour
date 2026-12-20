@@ -15,7 +15,7 @@
 //     finishX?                  finish line, default = end of the ground − 12 m
 //   }
 
-import { jumpGate, withClimb } from './gates.js';
+import { jumpGate, withClimb, withDrop } from './gates.js';
 
 const GATE_1 = jumpGate(1);
 
@@ -520,4 +520,8 @@ const RAW = [
 const CLIMBS = {
   '1-7': ['engine', 1, 100],
 };
-export const WORLD1 = RAW.map(l => (CLIMBS[l.id] ? withClimb(l, ...CLIMBS[l.id]) : l));
+// Cliffs that need the suspension upgrade: [level, targetTime].
+const CLIFFS = {
+  '1-5': [1, 76],
+};
+export const WORLD1 = RAW.map(l => (CLIMBS[l.id] ? withClimb(l, ...CLIMBS[l.id]) : CLIFFS[l.id] ? withDrop(l, ...CLIFFS[l.id]) : l));

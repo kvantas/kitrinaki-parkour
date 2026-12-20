@@ -1,7 +1,7 @@
 // Checks the levels of one world. Usage: node tools/checkworld.mjs <world> [levelId]
 // For every level: it builds, coins sit 0.3–8 m above the ground, checkpoints are inside,
 // the bot finishes it with the starter car at the world's upgrade level (BOT_UPGRADES, raised to
-// what the level's upgrade gates need), and every gate stops the bot one engine level below.
+// what the level's upgrade gates need), and every gate stops the bot one upgrade level below.
 // Prints bot time vs targetTime, coins and length, and flags anything out of range.
 import { Run, STEP } from '../src/game/run.js';
 import { CARS } from '../src/cars/specs.js';
@@ -20,7 +20,7 @@ export const TARGET_RANGE = [1.02, 1.15];
 export const BOT_UPGRADES = { 1: 0, 2: 1, 3: 2, 4: 2, 5: 3, 6: 3 };
 export const botUpgrades = (world, needs = {}) => {
   const L = BOT_UPGRADES[world] ?? 0;
-  return { engine: Math.max(L, needs.engine ?? 0), grip: Math.max(L, needs.grip ?? 0), suspension: L, air: L };
+  return { engine: Math.max(L, needs.engine ?? 0), grip: Math.max(L, needs.grip ?? 0), suspension: Math.max(L, needs.suspension ?? 0), air: L };
 };
 export const botCar = (world, needs) => applyUpgrades(CARS.kitrinaki, botUpgrades(world, needs));
 

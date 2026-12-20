@@ -7,6 +7,11 @@
 //   top speed:  maxWheelSpeed · radius
 //   airControl: sized against each car's own rotational inertia (see tests)
 
+// Hard landings: a car explodes when it lands faster than `maxLanding` m/s into the ground (falling
+// h metres onto flat ground: v = √(2gh)). Each suspension upgrade adds `perLevel`. Cars without
+// their own maxLanding get `base`. A landing it survives is softened to `soak` m/s (car.js soak).
+export const LANDING = { base: 15, perLevel: 1.5, soak: 8 };
+
 const box = (x0, y0, x1, y1) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
 const quad = (...p) => p.map(([x, y]) => ({ x, y }));
 const wheels = (x, y, radius, mass) => [
@@ -55,6 +60,7 @@ export const CARS = {
     wheels: wheels(1.15, -0.3, 0.5, 35),
     // m = 225 kg, f = 2 Hz, ζ ≈ 0.45, long travel
     suspension: { stiffness: 35500, damping: 2550, lower: -0.3, upper: 0.15 },
+    maxLanding: 16.5, // m/s it lands safely at (LANDING)
     engine: { torque: 500, maxWheelSpeed: 36, reverseSpeed: 12, brakeTorque: 2200, engineBrake: 25 },
     grip: 1.3,
     rollingResistance: 0.018,
@@ -75,6 +81,7 @@ export const CARS = {
     wheels: wheels(0.78, -0.22, 0.35, 12),
     // m = 90 kg, f = 2.2 Hz, ζ ≈ 0.45; travel sized for bumps at speed with a short wheelbase
     suspension: { stiffness: 17200, damping: 1120, lower: -0.22, upper: 0.12 },
+    maxLanding: 14.5, // m/s it lands safely at (LANDING)
     engine: { torque: 195, maxWheelSpeed: 51, reverseSpeed: 18, brakeTorque: 800, engineBrake: 8 },
     grip: 0.9,
     rollingResistance: 0.015,
@@ -96,6 +103,7 @@ export const CARS = {
     wheels: wheels(1.2, -0.22, 0.38, 18),
     // m = 125 kg, f = 2.6 Hz, ζ ≈ 0.55, short travel
     suspension: { stiffness: 33400, damping: 2250, lower: -0.12, upper: 0.08 },
+    maxLanding: 14.5, // m/s it lands safely at (LANDING)
     engine: { torque: 300, maxWheelSpeed: 68, reverseSpeed: 15, brakeTorque: 1300, engineBrake: 12 },
     grip: 0.8,
     rollingResistance: 0.012,
@@ -116,6 +124,7 @@ export const CARS = {
     wheels: wheels(1.3, -0.1, 0.75, 80),
     // m = 350 kg, f = 1.5 Hz, ζ ≈ 0.5, very long travel
     suspension: { stiffness: 31000, damping: 3300, lower: -0.45, upper: 0.2 },
+    maxLanding: 18, // m/s it lands safely at (LANDING)
     engine: { torque: 1350, maxWheelSpeed: 26, reverseSpeed: 9, brakeTorque: 5000, engineBrake: 60 },
     grip: 1.2,
     rollingResistance: 0.02,
@@ -136,6 +145,7 @@ export const CARS = {
     wheels: wheels(1.25, -0.2, 0.45, 15),
     // m = 100 kg, f = 1.6 Hz, ζ ≈ 0.45, long travel
     suspension: { stiffness: 10100, damping: 900, lower: -0.35, upper: 0.15 },
+    maxLanding: 17, // m/s it lands safely at (LANDING)
     engine: { torque: 210, maxWheelSpeed: 42, reverseSpeed: 14, brakeTorque: 900, engineBrake: 10 },
     grip: 1.0,
     rollingResistance: 0.014,
