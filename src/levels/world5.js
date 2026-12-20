@@ -195,7 +195,7 @@ function l6() {
     .mark('p5').gap(16).flat(70, M).mark('p6').gap(30, { rise: 3 }).flat(80, M);
   const m = t.m;
   return {
-    ...MOON, id: '5-6', name: 'Σταθμός Άλφα', killY: -30, targetTime: 155, pieces: t.pieces,
+    ...MOON, id: '5-6', name: 'Σταθμός Άλφα', killY: -30, targetTime: 139, pieces: t.pieces,
     objects: [
       { type: 'platform', x: m.p1 - 2, y: m.p1Y, w: 14, dx: 2, period: 8 },
       { type: 'elevator', x: m.el1, w: 7, speed: 3 },

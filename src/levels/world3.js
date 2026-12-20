@@ -1,12 +1,12 @@
 // World 3: Snow («Χιόνια»). Format: see world1.js; objects: src/game/objects.js.
 // Ice runs before the lifts, launch buttons and drawbridges, so braking is tricky.
 // Upgrade gates (src/levels/gates.js): 3-2 and 3-5 need engine 2, 3-8 needs engine 3.
-import { jumpGate } from './gates.js';
+import { jumpGate, withClimb } from './gates.js';
 
 const I = 'ice', R = 'rock';
 const gate2 = jumpGate(2, { surface: R }), gate5 = jumpGate(2, { surface: R }), gate8 = jumpGate(3, { surface: 'asphalt' });
 
-export const WORLD3 = [
+const RAW = [
   {
     id: '3-1', name: 'Πρώτο χιόνι',
     start: { x: 0, y: 0 }, killY: -20, targetTime: 60, surface: 'snow',
@@ -502,3 +502,11 @@ export const WORLD3 = [
     checkpoints: [470, 780],
   },
 ];
+
+// Big climbs that need an upgrade (levels/gates.js), inserted before each level's final straight:
+// level id → [need, level, targetTime].
+const CLIMBS = {
+  '3-4': ['grip', 1, 101],
+  '3-7': ['grip', 2, 121],
+};
+export const WORLD3 = RAW.map(l => (CLIMBS[l.id] ? withClimb(l, ...CLIMBS[l.id]) : l));

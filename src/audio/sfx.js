@@ -36,6 +36,10 @@ export const SFX = {
     { kind: 'tone', type: 'square', freqs: [110], glide: 440, dur: 0.18, vol: 0.12 },
     { kind: 'tone', type: 'sine', freqs: [70], glide: 40, dur: 0.3, vol: 0.5 },
   ],
+  hop: [
+    { kind: 'tone', type: 'triangle', freqs: [220], glide: 520, dur: 0.18, vol: 0.35 },
+    { kind: 'noise', filter: 'lowpass', from: 800, to: 150, dur: 0.08, vol: 0.25 },
+  ],
   lift: [
     { kind: 'tone', type: 'sawtooth', freqs: [70], glide: 110, dur: 0.8, vol: 0.08 },
     { kind: 'noise', filter: 'bandpass', from: 300, to: 500, q: 4, dur: 0.8, vol: 0.12 },

@@ -12,7 +12,7 @@
 //       pushes the car forward (m/s²) while a wheel is on it, up to maxSpeed (m/s)
 //   { type: 'spring',   x, len = 2, speed = 12 }
 //       launches the car: sets its speed away from the ground to `speed` (m/s)
-//   { type: 'elevator', x, w = 6, rise = (ledge − edge), wait = 0.4, speed = 2.5, hold = 1.2 }
+//   { type: 'elevator', x, w = 6, rise = (ledge − edge), wait = 0.4, speed = 2.5, hold = 1.2, surface = 'metal' }
 //       lift in a pit (a 'gap' piece of length w whose far side is higher): waits level with the
 //       near edge, goes up `rise` m once the car has been on it `wait` s, comes back down after the
 //       car has been off it for `hold` s
@@ -22,9 +22,10 @@
 //   { type: 'drawbridge', x, len, button, time = 1.2, open = 0 }
 //       a road plate that slides out across a level pit (x … x+len) once a wheel presses the button
 //       at x = button; with open > 0 it slides back `open` s after it is fully out
-//   { type: 'gate',     x, need: 'engine' | 'grip', level, len = 60 }
+//   { type: 'gate',     x, kind: 'jump' | 'climb', need: 'engine' | 'grip', level, len = 60, watch = x }
 //       upgrade sign: the obstacle in the next `len` m needs that upgrade on the Κιτρινάκι
-//       (tests/levels.test.js proves level passes and level − 1 fails). No physics.
+//       (tests/levels.test.js proves level passes and level − 1 fails). No physics; rolling back
+//       or crashing past `watch` counts as failing it (for the hint). Built by levels/gates.js.
 
 import { Polygon } from '../physics/shapes.js';
 import { GROUND, CAR } from './layers.js';
@@ -169,8 +170,8 @@ class Elevator {
     this.d = { wait: 0.4, speed: 2.5, hold: 1.2, ...d, w, rise };
     this.vertical = true;
     this.y0 = top - THICK / 2;
-    this.body = world.createBody({ type: 'kinematic', x: d.x + w / 2, y: this.y0, userData: { kind: 'elevator', w, rise } });
-    slab(world, this.body, w / 2, 'metal');
+    this.body = world.createBody({ type: 'kinematic', x: d.x + w / 2, y: this.y0, userData: { kind: 'elevator', w, rise, surface: d.surface ?? 'metal' } });
+    slab(world, this.body, w / 2, d.surface ?? 'metal');
     this.state = 'down'; // 'down' | 'up' | 'top' | 'return'
     this.h = 0; this.timer = 0;
   }
@@ -187,7 +188,7 @@ class Elevator {
       if (this.h >= rise) { this.state = 'top'; this.timer = 0; }
     } else if (this.state === 'top') {
       this.timer = on ? 0 : this.timer + dt;
-      if (this.timer >= hold) this.state = 'return';
+      if (!on && this.timer >= hold) this.state = 'return'; // hold = 0: sinks the moment the car is off
     } else {
       this.h = Math.max(0, this.h - v(Math.min(this.h, rise - this.h)) * dt);
       if (this.h <= 0) { this.state = 'down'; this.timer = 0; }
@@ -281,11 +282,11 @@ class Gate {
 
   update(dt, run) {
     const car = run.car, c = car.chassis;
-    if (this.failed || !this.inside(c.x)) return;
+    if (this.failed || !this.inside(c.x) || c.x < (this.d.watch ?? this.d.x)) return;
     // Lost in the zone, or rolling back down it.
     if (car.state !== 'driving' || (car.forwardSpeed < -1 && !car.airborne)) {
       this.failed = true;
-      run.events.push({ type: 'gateFail', need: this.d.need, level: this.d.level });
+      run.events.push({ type: 'gateFail', need: this.d.need, level: this.d.level, kind: this.d.kind ?? 'jump' });
     }
   }
 }

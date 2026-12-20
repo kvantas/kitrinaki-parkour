@@ -83,6 +83,7 @@ document.addEventListener('visibilitychange', () => {
 
 let mode, settingsFrom, settingsData, garageFrom, run, runInfo, levelId, attract = false, timeScale = 1;
 let tutorial = null;                 // first-level hints (1-1 until finished once)
+let stuckTime = 0;                   // s the car has been stopped while the player pushes a pedal (hop hint)
 let gateFail = null;                 // { need, level } of the upgrade gate the car failed at in this run
 let mini = null, miniStart = null;  // the running mini-game, and { id, arg } to restart it
 let recorder = null, carUsed;        // inputs of the level run being played (for its ghost)
@@ -373,7 +374,9 @@ function frame(now) {
     setText(bigEl, hud?.big ?? '');
     const hint = tutorial && mode === 'play' && run.state === 'playing' ? tutorial.update(tutorialState()) : null;
     const live = !hint && !mini && mode === 'play' && run.state === 'playing';
-    const gate = live ? gateTip(run, save, carUsed) || (save.levels[levelId]?.stars ? '' : contraptionTip(run)) : '';
+    stuckTime = live && (input.gas || input.brake) && Math.abs(run.car.forwardSpeed) < 0.5 ? stuckTime + realDt : 0;
+    const stuck = stuckTime > 1.5 ? (touch ? 'Κόλλησες; Πάτα και τα δύο πεντάλ μαζί για να πηδήξεις!' : 'Κόλλησες; Πάτα γκάζι και φρένο (→ και ←) μαζί για να πηδήξεις!') : '';
+    const gate = live ? stuck || gateTip(run, save, carUsed) || (save.levels[levelId]?.stars ? '' : contraptionTip(run)) : '';
     setText(tipEl, hint ? hintText(hint, touch) : gate);
     for (const p of mini ? mini.popups : run.popups) {
       if (p.shown) continue;

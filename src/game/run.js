@@ -6,6 +6,7 @@
 //   { type: 'land', x, y, speed }   (wheels down after ≥ 0.3 s in the air; speed = m/s down)
 //   { type: 'explode', x, y, vx, vy, cause: 'crash' | 'fall' | 'lava' } · { type: 'finish', x, y }
 //   { type: 'boost' | 'spring' | 'crumble', x, y }   (level objects, see objects.js)
+//   { type: 'hop', x, y }   (gas + brake together while stuck, see car.js)
 //
 // Restarting from a checkpoint = a new Run with the options saved in
 // `run.checkpoint`: { startX, time, collected: [coin indices], bonus }.
@@ -45,6 +46,7 @@ export class Run {
     this.car = new Car(this.world, carSpec, startX, g.y + lift);
     this.pickupRadius = PICKUP_RADIUS * (carSpec.magnet ?? 1);
     this.car.onExplode = () => this.onExplode();
+    this.car.onHop = () => { const c = this.car.chassis; this.events.push({ type: 'hop', x: c.x, y: c.y }); };
 
     this.camera = new Camera();
     this.camera.snapTo(this.car.chassis);

@@ -12,6 +12,12 @@ const UPSIDE_DOWN_TIME = 0.3; // s lying upside down before exploding
 
 const BEVEL = 0.12;            // m cut off the lowest body corners (rounded bumpers)
 
+// Unsticking hop: gas and brake pressed together while (nearly) stopped and touching something
+// throws the car up along its own up axis, and towards a wall it is pushed against (so it can climb
+// onto the obstacle). Along the chassis axis and with no forward push on open ground, so on a slope it
+// pushes away from the slope: hopping cannot get a car up a climb it is too weak for.
+export const HOP = { speed: 5, wallPush: 4, maxSpeed: 1.5, cooldown: 1.2 }; // m/s, m/s, |forward speed| m/s, s
+
 let nextGroup = 1;
 
 // Cuts the corners of a convex polygon's lowest edge, so a bottomed-out chassis
@@ -38,6 +44,10 @@ export class Car {
     this.input = { gas: false, brake: false, handbrake: false };
     this.onExplode = null;
     this.upsideDownTime = 0;
+    this.hopTimer = 0;      // s until the next hop is allowed
+    this.bothHeld = false;  // gas and brake were both held last step (a hop needs a fresh press)
+    this.hopWall = 0;       // ±1 while a hop waits to push the car over the wall it started against
+    this.onHop = null;
     const group = -(nextGroup++); // car parts never collide with each other
     const filter = { group, category: CAR, mask: GROUND | LOOP_A };
 
@@ -94,6 +104,8 @@ export class Car {
 
     const { engine } = this.spec, input = this.input;
     const fwd = this.forwardSpeed;
+    this.hop(dt, fwd);
+    this.hopOver();
     for (const w of this.wheels) {
       const j = w.joint;
       // Relative wheel spin; rolling forward is clockwise (negative).
@@ -126,6 +138,42 @@ export class Car {
     // Air control: gas rotates nose-up (counter-clockwise), brake nose-down.
     const dir = input.gas ? 1 : input.brake ? -1 : 0;
     if (dir && this.airborne && dir * c.w < this.spec.maxAirSpin) c.applyTorque(dir * this.spec.airControl);
+  }
+
+  hop(dt, fwd) {
+    this.hopTimer = Math.max(0, this.hopTimer - dt);
+    const both = this.input.gas && this.input.brake && !this.input.handbrake;
+    const fresh = both && !this.bothHeld;
+    this.bothHeld = both;
+    const touching = this.wheelsOnGround > 0 || this.chassis.contacts.length > 0;
+    if (!fresh || this.hopTimer > 0 || !touching || Math.abs(fwd) > HOP.maxSpeed) return;
+    const c = this.chassis, ux = -c.sin, uy = c.cos;
+    for (const b of this.bodies) { b.vx += ux * HOP.speed; b.vy += uy * HOP.speed; }
+    for (const w of this.wheels) w.body.w = c.w; // the brake is down too: wheels stop spinning (a spinning wheel on a wall kicks the car back)
+    this.hopWall = this.wallSide();
+    this.hopTimer = HOP.cooldown;
+    this.onHop?.(this);
+  }
+
+  // The push towards the wall comes near the top of the hop (vy < 2 m/s: ~1 m up), once the car is
+  // clear of the wall: pushing into the wall earlier would let its friction eat the hop.
+  hopOver() {
+    if (!this.hopWall) return;
+    if (this.chassis.vy <= 0 || HOP.cooldown - this.hopTimer > 0.8) { this.hopWall = 0; return; }
+    if (this.chassis.vy > 2 || this.wallSide() !== 0) return;
+    for (const b of this.bodies) b.vx += this.hopWall * HOP.wallPush;
+    this.hopWall = 0;
+  }
+
+  // +1 / −1 when a near-vertical surface pushes the car back / forward (a wall in front / behind), else 0.
+  wallSide() {
+    for (const b of this.bodies) {
+      for (const k of b.contacts) {
+        const s = k.bodyB === b ? 1 : -1, nx = s * k.nx, ny = s * k.ny; // normal pushing into the car
+        if (Math.abs(ny) < 0.5) return nx < 0 ? 1 : -1;
+      }
+    }
+    return 0;
   }
 
   // Soft ground (sand, snow) brakes the wheel: rolling resistance C·N·r against its spin,

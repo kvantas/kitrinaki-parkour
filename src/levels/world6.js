@@ -4,7 +4,7 @@
 // The levels are built with a small track builder that keeps the running x, so contraptions and
 // coins sit exactly where the pieces are.
 
-import { jumpGate } from './gates.js';
+import { jumpGate, withClimb } from './gates.js';
 
 function track() {
   const t = {
@@ -237,4 +237,13 @@ const lv8 = () => {
   return t.done({ id: '6-8', name: 'Το Μεγάλο Ηφαίστειο', killY: -35, targetTime: 140 });
 };
 
-export const WORLD6 = [lv1(), lv2(), lv3(), lv4(), lv5(), lv6(), lv7(), lv8()];
+const RAW = [lv1(), lv2(), lv3(), lv4(), lv5(), lv6(), lv7(), lv8()];
+
+// Big climbs that need an upgrade (levels/gates.js), inserted before each level's final straight:
+// level id → [need, level, targetTime].
+const CLIMBS = {
+  '6-2': ['engine', 2, 100],
+  '6-5': ['engine', 2, 92],
+  '6-7': ['engine', 2, 136],
+};
+export const WORLD6 = RAW.map(l => (CLIMBS[l.id] ? withClimb(l, ...CLIMBS[l.id]) : l));

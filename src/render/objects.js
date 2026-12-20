@@ -173,6 +173,7 @@ function drawElevator(ctx, run, o, view, alpha) {
   const py = view.sy(b.y + 0.2);
   for (const x of [x0 + 3, x1 - 4]) rect(ctx, '#2a2630', x, top, 1, py - top); // cables
   ctx.drawImage(platformSprite(w), x0, py);
+  if (o.body.userData.surface === 'ice') { rect(ctx, '#d8f4ff', x0, py, x1 - x0, 2); rect(ctx, '#9ad8f0', x0, py + 2, x1 - x0, 1); }
   if (o.state === 'down') {                                                    // lamp: green = step on
     rect(ctx, (o.timer > 0 ? '#ffd21f' : '#5ae06a'), Math.round((x0 + x1) / 2) - 1, top - 2, 3, 1);
   }

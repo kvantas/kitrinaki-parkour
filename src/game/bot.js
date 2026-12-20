@@ -57,13 +57,10 @@ function liftInput(run) {
     const lift = run.objects.find(o => o.body === ride);
     if (lift?.def.type === 'piston') return hold(car, PISTON_SPEED);
     if (!lift?.vertical) return null;
-    for (let d = 0.25; d < reach; d += 0.25) {
-      const ledge = groundAt(run.terrain, c.x + d).y;
-      if (ledge === -Infinity) continue;
-      if (ledge < ride.y + 0.2 + 0.2) return null;
-      return approach(car, d - nose - 0.4, brakeAcc, false);
-    }
-    return null;
+    // Compare with the ground just past the lift's far edge only (a climb may start there).
+    const edge = lift.body.x + lift.d.w / 2, ledge = groundAt(run.terrain, edge + 0.05).y;
+    if (!(ledge > ride.y + 0.2 + 0.2)) return null;
+    return approach(car, edge - c.x - nose - 0.4, brakeAcc, false);
   }
   let wasGround = true;
   for (let d = 0.25; d < reach; d += 0.25) {

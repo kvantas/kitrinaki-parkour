@@ -64,5 +64,77 @@ export function jumpGate(level, opts = {}) {
   const t = template(gravity), span = SPAN[gravity][level];
   const runup = span - gap - t.kicker.len - t.landing.len - 10;
   const pieces = jumpPieces(gap, { ...opts, runup }), len = pieces.reduce((s, p) => s + p.len, 0);
-  return { pieces, len, gap, gate: x => ({ type: 'gate', x, need: 'engine', level, len: len - 10 }) };
+  return { pieces, len, gap, gate: x => ({ type: 'gate', kind: 'jump', x, need: 'engine', level, len: len - 10 }) };
+}
+
+// ── Climb gates ──────────────────────────────────────────────────────────────────────────────
+// A big straight climb that only an engine (asphalt: torque decides) or tyre (ice: friction decides)
+// upgrade gets the Κιτρινάκι up, then a long downhill back. A run-up would carry a weaker car up a
+// climb only a little too steep for it, so the climb starts at the top of a narrow lift with a 3 m
+// drop behind it: the only run-up is the lift platform, ~1.7 m (4.5 m/s on asphalt, 2.5 m/s on ice). ANGLES lie halfway between the steepest climb `level − 1` gets up with
+// that run-up and the steepest `level` gets up from a standstill (tools/calclimbs.mjs, the other
+// upgrades at 0, 3 and 5). Margins: engine ±1.2°, tyres ±0.14° (ice friction has no scatter).
+export const CLIMBS = {
+  engine: { surface: 'asphalt', length: 50, angles: [null, 29.6, 32.0] },
+  grip: { surface: 'ice', length: 80, angles: [null, 8.95, 9.48, 9.98] },
+};
+export const LIFT_W = 4.5; // fits the longest car (the Τέρας, 4.1 m over its wheels), little room to spare
+
+// Pieces of a climb with an explicit angle (used by the calibration tool and climbGate).
+export function climbPieces(need, angle, { liftRise = 3, down = true } = {}) {
+  const c = CLIMBS[need], a = angle * Math.PI / 180;
+  const rise = Math.round(c.length * Math.sin(a) * 100) / 100, run = Math.round(c.length * Math.cos(a) * 100) / 100;
+  const top = c.surface === 'ice' ? 'snow' : 'asphalt';
+  return [
+    { type: 'gap', len: LIFT_W, rise: liftRise },
+    { type: 'slope', len: run, rise, surface: c.surface },
+    { type: 'flat', len: 12, surface: top },
+    ...(down ? [{ type: 'landing', len: Math.round(rise * 2.6), drop: rise + liftRise, surface: top }, { type: 'flat', len: 10 }] : []),
+  ];
+}
+
+// → { pieces, len, objects(x) } for a climb needing `need` ('engine' | 'grip') at `level`. Put the
+// pieces where the track reaches x (the lift pit starts there, so the ground before it must be at
+// least ~20 m of flat for the car to stop on) and the objects into the level: the lift, and the
+// sign 12 m before it.
+export function climbGate(need, level, opts = {}) {
+  const angle = CLIMBS[need]?.angles[level];
+  if (!angle) throw new Error(`no calibrated ${need} climb for level ${level}`);
+  const pieces = climbPieces(need, angle, opts), len = pieces.reduce((s, p) => s + p.len, 0);
+  const zone = LIFT_W + pieces[1].len + 12;
+  return {
+    pieces, len, angle,
+    objects: x => [
+      { type: 'gate', kind: 'climb', x: x - 12, need, level, len: zone + 12, watch: x + LIFT_W },
+      // an icy deck under an ice climb, or the car would gather speed on grippy metal first
+      { type: 'elevator', x, w: LIFT_W, surface: CLIMBS[need].surface === 'ice' ? 'ice' : 'metal' },
+    ],
+  };
+}
+
+const pieceLen = p => (p.type === 'loop' ? (p.len ?? 4) : p.len);
+
+// A level with a climb gate inserted before its final straight: 60 m of flat to stop on before the
+// lift, then the climb and its downhill. Everything past the insertion point (coins, objects,
+// checkpoints, finishX) moves on by the inserted length, so the end of the level is unchanged.
+// Adds four coins up the climb and sets `targetTime`.
+export function withClimb(def, need, level, targetTime) {
+  const g = climbGate(need, level), last = def.pieces.length - 1;
+  if (def.pieces[last].type !== 'flat') throw new Error(`${def.id}: withClimb needs a final flat`);
+  const at = def.start.x + def.pieces.slice(0, last).reduce((s, p) => s + pieceLen(p), 0);
+  const runup = 60, x = at + runup, add = runup + g.len;
+  const move = v => (v > at ? Math.round((v + add) * 10) / 10 : v);
+  const coins = (def.coins ?? []).map(c => (c.row ? { row: { ...c.row, x: move(c.row.x) } } : { ...c, x: move(c.x) }));
+  const slope = g.pieces[1], room = 60 - coins.reduce((n, c) => n + (c.row ? c.row.count : 1), 0); // levels keep ≤ 60 coins
+  const extra = [0.25, 0.5, 0.75].map(f => ({ x: Math.round((x + LIFT_W + slope.len * f) * 10) / 10, h: 1.2 }));
+  extra.push({ x: Math.round((x + LIFT_W + slope.len + 6) * 10) / 10, h: 1.5 });
+  coins.push(...extra.slice(0, Math.max(0, room)));
+  const objects = (def.objects ?? []).map(o => ({ ...o, x: move(o.x), ...(o.button !== undefined ? { button: move(o.button) } : {}) }));
+  return {
+    ...def, targetTime,
+    pieces: [...def.pieces.slice(0, last), { type: 'flat', len: runup }, ...g.pieces, def.pieces[last]],
+    coins, objects: [...objects, ...g.objects(x)],
+    checkpoints: (def.checkpoints ?? []).map(move),
+    ...(def.finishX !== undefined ? { finishX: move(def.finishX) } : {}),
+  };
 }

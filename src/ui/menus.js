@@ -136,8 +136,9 @@ const SCREENS = {
         const rec = save.levels[l.id], open = isUnlocked(save, l.id);
         const n = l.id.split('-')[1], needs = levelNeeds(l), missing = missingNeeds(save, l).length > 0;
         const info = open ? `<span class="st">${stars(rec?.stars ?? 0)}</span><span>${rec?.bestTime ? fmt(rec.bestTime) : '–'}</span>` : '<span>🔒</span>';
-        const badge = needs.engine ? `<em class="need${missing ? ' miss' : ''}">⚙${needs.engine}</em>` : '';
-        const hint = needs.engine ? `${l.name} · θέλει ${needText(needs)} στο ${CARS[GATE_CAR].name}${missing ? ' (δεν την έχεις ακόμα)' : ' ✔'}` : l.name;
+        const icons = [needs.engine && `⚙${needs.engine}`, needs.grip && `◎${needs.grip}`].filter(Boolean).join(' ');
+        const badge = icons ? `<em class="need${missing ? ' miss' : ''}">${icons}</em>` : '';
+        const hint = icons ? `${l.name} · θέλει ${needText(needs)} στο ${CARS[GATE_CAR].name}${missing ? ' (δεν το έχεις ακόμα)' : ' ✔'}` : l.name;
         return btn('level', `<b>${n}</b>${badge}${info}`, { arg: l.id, disabled: !open, cls: 'card lvl', hint });
       });
       return `<div class="panel menu"><h2>${w.name}</h2><div class="grid lvls">${cells.join('')}</div>

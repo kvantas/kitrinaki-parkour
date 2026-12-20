@@ -15,11 +15,11 @@
 //     finishX?                  finish line, default = end of the ground − 12 m
 //   }
 
-import { jumpGate } from './gates.js';
+import { jumpGate, withClimb } from './gates.js';
 
 const GATE_1 = jumpGate(1);
 
-export const WORLD1 = [
+const RAW = [
   {
     id: '1-1', name: 'Πρώτα βήματα',
     start: { x: 0, y: 0 }, killY: -20, targetTime: 57,
@@ -514,3 +514,10 @@ export const WORLD1 = [
     checkpoints: [455, 740],
   },
 ];
+
+// Big climbs that need an upgrade (levels/gates.js), inserted before each level's final straight:
+// level id → [need, level, targetTime].
+const CLIMBS = {
+  '1-7': ['engine', 1, 100],
+};
+export const WORLD1 = RAW.map(l => (CLIMBS[l.id] ? withClimb(l, ...CLIMBS[l.id]) : l));

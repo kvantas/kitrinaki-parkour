@@ -36,23 +36,27 @@ export function blockingNeed(save, list = LEVEL_LIST) {
 }
 
 // Tip line while driving towards a gate sign ('' when none is near).
+const WHAT = { jump: 'Μεγάλο άλμα', climb: 'Μεγάλη ανηφόρα' };
 export function gateTip(run, save, carId) {
   const x = run.car.chassis.x;
   const gate = run.objects.find(o => o.def.type === 'gate' && x > o.def.x - SIGN_AHEAD && x < o.def.x + SIGN_AFTER);
   if (!gate) return '';
-  const { need, level } = gate.def, name = NEED_NAMES[need];
-  if (carId !== GATE_CAR) return `Μεγάλο άλμα: θέλει γρήγορο αμάξι (Κιτρινάκι με ${name} ${level})`;
+  const { need, level, kind = 'jump' } = gate.def, name = NEED_NAMES[need], what = WHAT[kind];
+  const car = kind === 'jump' ? 'γρήγορο αμάξι' : need === 'grip' ? 'αμάξι που πιάνει στον πάγο' : 'δυνατό αμάξι';
+  if (carId !== GATE_CAR) return `${what}: θέλει ${car} (Κιτρινάκι με ${name} ${level})`;
   const have = upgradeLevel(save, GATE_CAR, need);
-  return have >= level ? `Μεγάλο άλμα! Γκάζι μέχρι τέρμα (${name} ${level} ✔)` : `Μεγάλο άλμα: θέλει ${name} ${level} — έχεις ${have}`;
+  const go = kind === 'jump' ? 'Γκάζι μέχρι τέρμα' : 'Γκάζι από την αρχή και χωρίς σούζα';
+  return have >= level ? `${what}! ${go} (${name} ${level} ✔)` : `${what}: θέλει ${name} ${level} — έχεις ${have}`;
 }
 
 // Line for the «Έχασες!» panel after failing at a gate → { text, garage } (garage: an upgrade is missing).
 export function gateAdvice(fail, save, carId) {
   if (!fail) return null;
-  const name = NEED_NAMES[fail.need], have = upgradeLevel(save, GATE_CAR, fail.need);
-  if (carId !== GATE_CAR) return { text: `Δεν έφτασες! Δοκίμασε το Κιτρινάκι με ${name} ${fail.level} ή πιο γρήγορο αμάξι.`, garage: true };
-  if (have < fail.level) return { text: `Δεν έφτασες! Θέλει ${name} ${fail.level} (έχεις ${have}). Αναβάθμισε στο γκαράζ.`, garage: true };
-  return { text: 'Κράτα γκάζι μέχρι τέρμα σε όλη τη φόρα πριν το άλμα!', garage: false };
+  const name = NEED_NAMES[fail.need], have = upgradeLevel(save, GATE_CAR, fail.need), climb = fail.kind === 'climb';
+  const miss = climb ? 'Δεν ανέβηκες!' : 'Δεν έφτασες!';
+  if (carId !== GATE_CAR) return { text: `${miss} Δοκίμασε το Κιτρινάκι με ${name} ${fail.level} ή άλλο αμάξι.`, garage: true };
+  if (have < fail.level) return { text: `${miss} Θέλει ${name} ${fail.level} (έχεις ${have}). Αναβάθμισε στο γκαράζ.`, garage: true };
+  return { text: climb ? 'Πάτα γκάζι από την αρχή της ανηφόρας και άφησέ το λίγο αν σηκώνεται η μύτη!' : 'Κράτα γκάζι μέχρι τέρμα σε όλη τη φόρα πριν το άλμα!', garage: false };
 }
 
 // Hints for the contraptions that need a different driving style, while a level is new to the player.
