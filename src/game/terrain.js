@@ -17,7 +17,8 @@
 // Every piece may set `surface` (see surfaces.js; default: the level's `surface`,
 // else grass). Each point carries the surface `s` of the segment that ends there.
 //
-// Pits and the two ends get vertical walls so the ground is closed.
+// Pits get vertical walls. At the two ends, outside [startX, endX], the ground curves up into a hill
+// too steep for any car to climb, with a wall on top (far above the screen) so the level is closed.
 // Output polylines carry a `kind`: 'ground' (filled, used by groundAt) or
 // 'loop' (an arc to stroke; `category` says which collision layer it is on).
 
@@ -25,7 +26,16 @@ import { GROUND, LOOP_A, LOOP_B } from './layers.js';
 import { DEFAULT_SURFACE, surfaceOpts } from './surfaces.js';
 
 const STEP = 0.5; // m between points on curved pieces
-const WALL = 40;  // height of the end walls (m)
+const END_HILL = { radius: 5, angle: 72 * Math.PI / 180, height: 40, wall: 120, friction: 0.2 };   // m; loose ground, steeper than atan(best grip) ≈ 60°
+
+// End hill as [distance outwards, height] pairs: an arc from level ground to the full angle, then straight.
+const HILL = (() => {
+  const { radius: r, angle, height } = END_HILL, n = 12;
+  const pts = Array.from({ length: n }, (_, i) => { const a = angle * (i + 1) / n; return [r * Math.sin(a), r * (1 - Math.cos(a))]; });
+  const [d, h] = pts[n - 1];
+  pts.push([d + (height - h) / Math.tan(angle), height]);
+  return pts;
+})();
 
 export function buildTerrain(def) {
   const killY = def.killY ?? def.start.y - 30;
@@ -35,8 +45,10 @@ export function buildTerrain(def) {
   let x = def.start.x, y = def.start.y;
   let surface = def.surface ?? DEFAULT_SURFACE;
   const P = (px, py, s = surface) => ({ x: px, y: py, s });
+  const loose = p => Object.assign(p, { friction: END_HILL.friction });   // the segment ending at p is part of an end hill
   const newLine = (...pts) => Object.assign(pts, { kind: 'ground', category: GROUND });
-  let line = newLine(P(x, y + WALL), P(x, y));
+  const x0 = x, y0 = y, s0 = def.pieces[0]?.surface ?? surface, far = HILL[HILL.length - 1][0];
+  let line = newLine(P(x0 - far, y0 + END_HILL.height + END_HILL.wall, s0), ...HILL.map(([d, h]) => loose(P(x0 - d, y0 + h, s0))).reverse(), loose(P(x0, y0, s0)));
 
   const curve = (len, fn) => {
     const n = Math.max(1, Math.ceil(len / STEP));
@@ -111,16 +123,17 @@ export function buildTerrain(def) {
       default: throw new Error(`Unknown terrain piece: ${p.type}`);
     }
   }
-  line.push(P(x, y + WALL));
+  for (const [d, h] of HILL) line.push(loose(P(x + d, y + h)));
+  line.push(P(x + far, y + END_HILL.height + END_HILL.wall));
   polylines.push(line);
 
-  return { polylines, loops, killY, startX: def.start.x, endX: x };
+  return { polylines, loops, killY, startX: x0, endX: x, left: x0 - far, right: x + far };
 }
 
 // Each segment gets the friction and name of the surface at its end point.
 export function addTerrainToWorld(world, terrain, opts = {}) {
   for (const line of terrain.polylines) {
-    world.addPolyline(line, { ...opts, category: line.category, each: (p, q) => surfaceOpts(q.s) });
+    world.addPolyline(line, { ...opts, category: line.category, each: (p, q) => ({ ...surfaceOpts(q.s), ...(q.friction && { friction: q.friction }) }) });
   }
 }
 

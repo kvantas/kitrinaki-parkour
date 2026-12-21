@@ -36,7 +36,6 @@ test('every song parses: all parts cover the same whole number of bars', () => {
   assert.ok(keys.length >= 1);
   for (const k of keys) {
     const s = parseSong(SONGS[k]);
-    if (!SONGS[k].sections) assert.equal(s.steps, SONGS[k].bars * 16, `song ${k}`);
     assert.ok(s.steps > 0 && s.steps % 16 === 0, `song ${k}`);
     for (const part of [...PARTS, 'drums', 'chords']) assert.equal(s[part].length, s.steps, `song ${k} ${part}`);
     assert.ok(s.stepSec > 0);
@@ -68,18 +67,17 @@ test('parseSong: sections follow the order, short patterns repeat, the intro pla
   assert.throws(() => parseSong({ bpm: 120, order: 'X', sections: { A: { bars: 1 } } }), /unknown section/);
 });
 
-// Songs written in sections are the finished ones; the others are still four-bar loops.
-const full = Object.entries(SONGS).filter(([, song]) => song.sections);
+const full = Object.entries(SONGS);
 
-test('full songs last at least 45 s before they repeat', () => {
-  assert.ok(full.length >= 1);
+test('songs last at least 45 s before they repeat', () => {
+  for (const id of ['1', '2', '3', '4', '5', '6', 'menu', 'mini']) assert.ok(SONGS[id], id);
   for (const [k, song] of full) {
     const s = parseSong(song);
     assert.ok((s.steps - s.loopStart) * s.stepSec >= 45, `song ${k}`);
   }
 });
 
-test('full songs: melody and second voice start each half bar on a tone of the chord', () => {
+test('songs: melody and second voice start each half bar on a tone of the chord', () => {
   const pitch = f => Math.round(12 * Math.log2(f / noteFreq('C4')) + 1200) % 12;
   for (const [k, song] of full) {
     const s = parseSong(song);

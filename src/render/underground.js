@@ -26,8 +26,8 @@ function sampleGround(terrain) {
     for (let i = 0; i + 1 < line.length; i++) {
       const a = line[i], b = line[i + 1];
       if (b.x <= a.x) continue;
-      for (let k = Math.ceil((a.x - terrain.startX) / SAMPLE); terrain.startX + k * SAMPLE <= b.x; k++) {
-        const y = a.y + (b.y - a.y) * (terrain.startX + k * SAMPLE - a.x) / (b.x - a.x);
+      for (let k = Math.ceil((a.x - terrain.left) / SAMPLE); terrain.left + k * SAMPLE <= b.x; k++) {
+        const y = a.y + (b.y - a.y) * (terrain.left + k * SAMPLE - a.x) / (b.x - a.x);
         if (!out[k] || y > out[k].y) out[k] = { y, s: b.s };
       }
     }
@@ -38,8 +38,8 @@ function sampleGround(terrain) {
 // Where everything lies in one level: [{ item, x, y }] in world px (y down), from left to right.
 // `sets`: surface name → items. An item only goes where its whole width is under one surface.
 export function placeBuried(terrain, sets) {
-  const ground = sampleGround(terrain), out = [], x0 = terrain.startX * PX;
-  const cells = Math.floor((terrain.endX - terrain.startX) * PX / CELL);
+  const ground = sampleGround(terrain), out = [], x0 = Math.round(terrain.left * PX);
+  const cells = Math.floor((terrain.right - terrain.left) * PX / CELL);
   for (let c = 0; c < cells; c++) ROWS.forEach(([from, extra], r) => {
     const s = c * 41 + r * 7 + 11, first = ground[Math.round(c * CELL / PX / SAMPLE)];
     const items = first && sets[first.s];

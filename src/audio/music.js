@@ -111,7 +111,7 @@ export function parseSong(song) {
   });
   const drums = join('drums');
   return {
-    name: song.name, sound, drums,
+    name: song.name, key: song.key ?? 'C', level: 10 ** ((song.level ?? 0) / 20), sound, drums,
     stepSec: 60 / song.bpm / 4, swing: song.swing ?? 0, steps: drums.length,
     loopStart: song.intro ? parsed[order[0]].steps : 0,    // the intro plays once
     chords: join('chords'),
@@ -125,6 +125,10 @@ export const stepLength = (song, i) => song.stepSec * (i % 4 < 2 ? 1 + song.swin
 const AHEAD = 0.12, TICK_MS = 25;
 const ACCENT = 1.35, DRUM_VOL = 0.16;
 const ECHO = { steps: 3, feedback: 0.32, cutoff: 2600, level: 0.5 };   // 3 steps = a dotted eighth
+// How loud each layer plays when the car is slow (1 = as at full speed), and how the whole mix is
+// muffled: cutoff of the low-pass (Hz) and volume.
+const CALM = { drums: 0.3, arp: 0.35, harm: 0.5, chord: 0.8 };
+const MOODS = { open: [18000, 1], slowmo: [1100, 0.95], paused: [480, 0.6], sting: [9000, 0.35] };
 const VIBRATO = { hz: 5.6, delay: 0.16, minSec: 0.3 };
 
 // Pulse wave with the given duty cycle as a PeriodicWave.
@@ -149,10 +153,15 @@ export class Music {
     this.song = null;
     this.timer = null;
     this.duck = ctx.createGain();
-    this.duck.connect(out);
+    this.muffle = ctx.createBiquadFilter();
+    this.muffle.type = 'lowpass';
+    this.muffle.frequency.value = MOODS.open[0];
+    this.duck.connect(this.muffle).connect(out);
+    this.mood = 'open';
+    this.lively = true;
   }
 
-  // Start (or keep playing) the song of a world; the old song fades out.
+  // Start (or keep playing) a song (a key of SONGS); the old song fades out.
   play(world) {
     if (world === this.world) return;
     this.stop();
@@ -170,7 +179,7 @@ export class Music {
     this.song = song;
     this.bus = ctx.createGain();
     this.bus.gain.value = 0;
-    this.bus.gain.setTargetAtTime(1, ctx.currentTime, 0.1);
+    this.bus.gain.setTargetAtTime(song.level, ctx.currentTime, 0.1);
     this.bus.connect(this.duck);
     const delay = ctx.createDelay(1), back = ctx.createGain(), soft = ctx.createBiquadFilter(), level = ctx.createGain();
     delay.delayTime.value = Math.min(1, song.stepSec * ECHO.steps);
@@ -178,8 +187,9 @@ export class Music {
     soft.type = 'lowpass'; soft.frequency.value = ECHO.cutoff;
     level.gain.value = ECHO.level;
     delay.connect(soft); soft.connect(back).connect(delay); soft.connect(level).connect(this.bus);
-    this.parts = {};
-    this.nodes = [delay, back, soft, level];
+    this.parts = { drums: ctx.createGain() };
+    this.parts.drums.connect(this.bus);
+    this.nodes = [delay, back, soft, level, this.parts.drums];
     for (const p of PARTS) {
       const { pan, echo } = song.sound[p], input = this.parts[p] = ctx.createGain();
       this.nodes.push(input);
@@ -198,6 +208,19 @@ export class Music {
     }
     this.step = 0;
     this.next = ctx.currentTime + 0.05;
+    this.setLively(this.lively, true);
+  }
+
+  // Layers for a slow (false) or fast (true) car, faded in from the next beat.
+  setLively(on, now = false) {
+    if (on === this.lively && !now) return;
+    this.lively = on;
+    if (!this.bus) return;
+    const t = now ? this.ctx.currentTime : this.next + ((4 - this.step % 4) % 4) * this.song.stepSec;
+    for (const [part, calm] of Object.entries(CALM)) {
+      const g = this.parts[part].gain;
+      if (now) g.value = on ? 1 : calm; else g.setTargetAtTime(on ? 1 : calm, t, on ? 0.12 : 0.5);
+    }
   }
 
   stop() {
@@ -211,9 +234,16 @@ export class Music {
     this.bus = null;
   }
 
-  setDucked(on) {
-    this.duck.gain.setTargetAtTime(on ? 0.6 : 1, this.ctx.currentTime, 0.15);
+  // 'open' | 'slowmo' | 'paused' (muffled) | 'sting' (quiet under a jingle or an explosion)
+  setMood(mood) {
+    if (mood === this.mood) return;
+    const t = this.ctx.currentTime, ease = mood === 'open' ? 0.2 : 0.07, [cutoff, volume] = MOODS[this.mood = mood];
+    this.muffle.frequency.setTargetAtTime(cutoff, t, ease);
+    this.duck.gain.setTargetAtTime(volume, t, ease);
   }
+
+  // Semitones from C (−5..6) to the key of the song, to tune the jingles.
+  get key() { return this.song ? ((SEMITONE[this.song.key[0]] + sharp(this.song.key[1]) + 5) % 12) - 5 : 0; }
 
   tick() {
     const now = this.ctx.currentTime;
@@ -285,7 +315,7 @@ export class Music {
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(vol * DRUM_VOL, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(g).connect(this.bus);
+    src.connect(g).connect(this.parts.drums);
   }
 
   drop(t, from, to, sweep, dur, vol) {

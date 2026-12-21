@@ -9,6 +9,8 @@ import { botInput } from './game/bot.js';
 import { recordResult, isUnlocked, worldOf } from './game/progress.js';
 import { render } from './render/renderer.js';
 import { Fx } from './render/fx.js';
+import { Hud } from './render/hud.js';
+import { withIcons } from './render/icons.js';
 import { groundAt } from './game/terrain.js';
 import { CARS, CAR_LIST } from './cars/specs.js';
 import { carSpecFor, upgradeLevels } from './game/shop.js';
@@ -31,9 +33,9 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const stage = document.getElementById('stage');
 const $ = id => document.getElementById(id);
-const bigEl = $('big'), speedEl = $('speed'), timeEl = $('time'), coinsEl = $('coins'), popupsEl = $('popups'), toastsEl = $('toasts'), soundEl = $('sound'), fsEl = $('fs'), helpEl = $('help'), tipEl = $('tip');
+const toastsEl = $('toasts'), soundEl = $('sound'), fsEl = $('fs'), helpEl = $('help'), tipEl = $('tip');
 const input = new Input();
-const fx = new Fx();
+const fx = new Fx(), hud = new Hud();
 
 // Save: loaded once, written at meaningful moments.
 const save = store.load();
@@ -41,7 +43,7 @@ const persist = () => store.save(save);
 const audio = new GameAudio(save.settings, persist);
 const menus = new Menus($('menu'), save, act);
 
-const showSound = () => { soundEl.textContent = save.settings.muted ? '🔇 Ήχος: όχι' : '🔈 Ήχος: ναι'; };
+const showSound = () => { soundEl.innerHTML = withIcons(save.settings.muted ? '🔇 Ήχος: όχι' : '🔈 Ήχος: ναι'); };
 audio.onChange = () => { showSound(); if (mode === 'settings') menus.refresh(); };
 showSound();
 // Writes only when the text changed (DOM writes every frame are wasteful).
@@ -66,7 +68,7 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('gesturestart', e => e.preventDefault());
 
 // Fullscreen button (hidden where the API is missing) and the F key.
-const showFs = () => { fsEl.textContent = fullscreen.active() ? '⛶ Πλήρης οθόνη: ναι' : '⛶ Πλήρης οθόνη: όχι'; };
+const showFs = () => { fsEl.innerHTML = withIcons(fullscreen.active() ? '⛶ Πλήρης οθόνη: ναι' : '⛶ Πλήρης οθόνη: όχι'); };
 if (fullscreen.supported()) { fsEl.classList.remove('hidden'); showFs(); }
 fsEl.addEventListener('click', fullscreen.toggle);
 fullscreen.onChange(() => { showFs(); if (mode === 'settings') menus.refresh(); resize(); });
@@ -74,6 +76,7 @@ fullscreen.onChange(() => { showFs(); if (mode === 'settings') menus.refresh(); 
 stage.addEventListener('mousedown', e => e.target.closest('button') && e.preventDefault()); // keep keyboard focus off buttons
 soundEl.addEventListener('click', () => audio.toggleMute());
 $('pause').addEventListener('click', pause);
+$('pause').innerHTML = withIcons('⏸');
 document.addEventListener('click', e => e.target.closest('button') && audio.click());
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return mode === 'title' && toTitle(); // a new day may have started
@@ -99,14 +102,13 @@ function setMode(m, data) {
 function startAttract() {
   endRun();
   mini = null;
-  bigEl.textContent = '';
   run = new Run(LEVELS['1-1'], carSpecFor(save));
   attract = true;
   tutorial = null;
-  audio.playMusic(1);
+  audio.playMusic('menu');
   fx.reset();
   timeScale = 1;
-  popupsEl.replaceChildren();
+  hud.reset();
 }
 
 function startLevel(id, opts, carId) {
@@ -124,7 +126,7 @@ function startLevel(id, opts, carId) {
   audio.playMusic(worldOf(id));
   fx.reset();
   timeScale = 1;
-  popupsEl.replaceChildren();
+  hud.reset();
   setMode('play');
 }
 
@@ -138,10 +140,10 @@ function startMini(id, arg = miniStart?.arg) {
   tutorial = null;
   runInfo = { startX: run.car.chassis.x };
   save.stats.runs++;
-  audio.playMusic(run.trackDef.world ?? 1);
+  audio.playMusic('mini');
   fx.reset();
   timeScale = 1;
-  popupsEl.replaceChildren();
+  hud.reset();
   setMode('play');
 }
 
@@ -156,7 +158,7 @@ function endRun() {
 function awards() {
   for (const a of checkAchievements(save)) {
     const el = document.createElement('div');
-    el.textContent = `🏆 ${a.name} +● ${a.reward}`;
+    el.innerHTML = withIcons(`🏆 ${a.name} +● ${a.reward}`);
     toastsEl.append(el);
     setTimeout(() => el.remove(), 3000);
   }
@@ -332,6 +334,17 @@ function tutorialState() {
   return { time: run.time, x: car.chassis.x, speed: Math.abs(car.forwardSpeed), airborne: car.airborne, airTime: run.airTime, tilt: car.chassis.cos, coins: run.coinsCollected };
 }
 
+// What the in-game display shows (mini-games replace parts of it).
+const HUD_MODES = new Set(['play', 'paused', 'lost', 'results', 'miniresults']);
+function hudData() {
+  const { car } = run, m = mini?.hud, speed = Math.abs(car.forwardSpeed), { engine, wheels } = car.spec;
+  const time = m ? m.time : run.time;
+  return {
+    time: time === null ? null : fmt(time), coins: run.coinsCollected, total: run.coins.length, bonus: run.bonus, info: m?.info, big: m?.big,
+    kmh: Math.round(speed * 3.6), speedShare: Math.min(1, speed / (engine.maxWheelSpeed * wheels[0].radius)),
+  };
+}
+
 const MAX_STEPS = 6;
 let acc = 0, last = performance.now();
 
@@ -362,17 +375,10 @@ function frame(now) {
     run.events.length = 0;
     fx.update(realDt * timeScale, run);
   }
-  audio.update(attract || frozen ? { car: run.car, state: 'idle' } : run, timeScale, fx.scraping);
+  audio.update(run, realDt, timeScale, fx.scraping, attract ? 'menu' : frozen ? 'paused' : null);
   render(ctx, run, acc / STEP, fx, mini);
 
   if (!attract) {
-    setText(speedEl, `${Math.round(Math.abs(run.car.forwardSpeed) * 3.6)} km/h`);
-    const hud = mini?.hud;
-    setText(timeEl, fmt(hud ? hud.time ?? 0 : run.time));
-    const hidden = hud && hud.time === null ? 'hidden' : '';
-    if (timeEl.style.visibility !== hidden) timeEl.style.visibility = hidden;
-    setText(coinsEl, hud ? hud.info : `● ${run.coinsCollected}/${run.coins.length}` + (run.bonus ? ` +${run.bonus}` : ''));
-    setText(bigEl, hud?.big ?? '');
     const hint = tutorial && mode === 'play' && run.state === 'playing' ? tutorial.update(tutorialState()) : null;
     const live = !hint && !mini && mode === 'play' && run.state === 'playing';
     stuckTime = live && (input.gas || input.brake) && Math.abs(run.car.forwardSpeed) < 0.5 ? stuckTime + realDt : 0;
@@ -380,13 +386,10 @@ function frame(now) {
     const gate = live ? stuck || gateTip(run, save, carUsed) || (save.levels[levelId]?.stars ? '' : contraptionTip(run)) : '';
     setText(tipEl, hint ? hintText(hint, touch) : gate);
     for (const p of mini ? mini.popups : run.popups) {
-      if (p.shown) continue;
+      if (!p.shown) hud.popup(p.text, p.coins);
       p.shown = true;
-      const el = document.createElement('div');
-      el.textContent = `${p.text} +${p.coins}`;
-      popupsEl.append(el);
-      setTimeout(() => el.remove(), 2200);
     }
+    if (HUD_MODES.has(mode)) hud.draw(ctx, run, hudData(), frozen ? 0 : realDt);
     if (mode === 'play' && (mini ? mini.done : run.state === 'lost' || run.resultsReady)) mini ? finishMini() : finishRun();
   }
   requestAnimationFrame(frame);

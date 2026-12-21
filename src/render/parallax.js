@@ -1,6 +1,6 @@
 // Sky, clouds and scrolling scenery layers, pre-rendered as seamless tiles.
 //
-// A palette names its scene (`scene: 'country'`); worlds without one use the simple hills below.
+// A palette names its scene (`scene: 'country'`).
 // A scene is { layers, clouds, sky(ctx, t, camPx), fore, buried }:
 //   layers: back to front, { period (px), top (screen y of the layer's y = 0), factor (scroll speed),
 //     head (px of canvas above y = 0 for tall things), paint(k), live(ctx, k, x0, y0, t) }
@@ -13,94 +13,17 @@
 
 import { makeCanvas, shade } from './sprites.js';
 import { hash } from './hash.js';
-import { W, H, TAU, bayer, blob, clamp01, disc, hexRgb, mixRgb, mod, noise, pixelCanvas } from './pixels.js';
+import { W, H, bayer, blob, hexRgb, mixRgb, mod, noise, pixelCanvas } from './pixels.js';
 import { country } from './scenes/country.js';
+import { desert } from './scenes/desert.js';
+import { snow } from './scenes/snow.js';
 import { city } from './scenes/city.js';
+import { moon } from './scenes/moon.js';
+import { volcano } from './scenes/volcano.js';
 
 const SLACK = 12; // px a layer may move up or down with the camera height
 
-// ── the simple scene: three layers of recoloured hills ────
-// Surface height (px from the layer's top) of each layer at column x.
-const surface = {
-  far(x, P) { // pointy ridges
-    const r = (k, ph) => 1 - Math.abs(Math.sin(TAU * k * x / P + ph));
-    return 22 + (1 - (0.55 * r(3, 0.4) + 0.3 * r(7, 1.9) + 0.15 * r(13, 4.1))) * 62;
-  },
-  mid(x, P) { // rolling hills
-    return 38 + 14 * Math.sin(TAU * 2 * x / P + 1) + 7 * Math.sin(TAU * 5 * x / P + 3) + 3 * Math.sin(TAU * 11 * x / P);
-  },
-  near(x, P) {
-    return 22 + 5 * Math.sin(TAU * 3 * x / P + 2) + 3 * Math.sin(TAU * 8 * x / P);
-  },
-};
-
-const DECOR = {
-  pine(g, x, y, d) {
-    g.fillStyle = d.trunk; g.fillRect(x - 1, y - 3, 2, 3);
-    for (let i = 0; i < 3; i++) for (let row = 0; row < 7; row++) {
-      const hw = Math.floor(row / 2) + 1 + i;
-      g.fillStyle = row < 2 ? d.b : d.a;
-      g.fillRect(x - hw, y - 4 - i * 5 - (6 - row), 2 * hw + 1, 1);
-    }
-  },
-  cactus(g, x, y, d) {
-    g.fillStyle = d.a;
-    g.fillRect(x - 1, y - 16, 3, 16); g.fillRect(x - 5, y - 11, 4, 2); g.fillRect(x - 5, y - 15, 2, 5);
-    g.fillRect(x + 2, y - 9, 4, 2); g.fillRect(x + 4, y - 13, 2, 5);
-    g.fillStyle = d.b; g.fillRect(x, y - 16, 1, 16);
-    g.fillStyle = shade(d.a, -0.3); g.fillRect(x + 1, y - 15, 1, 15); g.fillRect(x + 5, y - 12, 1, 4);
-  },
-  rock(g, x, y, d) {
-    for (let i = 0; i < 4; i++) disc(g, x - 5 + i * 3, y - 3 - (i % 2) * 2, 4, i % 2 ? d.b : d.a);
-  },
-};
-
-// Light falls from the sun's side: faces turned to it get a lit strip, the others a shaded one.
-const paintHills = key => ({ g, P, pal, sunDir, pixels }) => {
-  const colors = pal[key], seed = key.charCodeAt(0) * 1000;
-  const ys = Array.from({ length: P }, (_, x) => Math.round(surface[key](x, P)));
-  const fill = hexRgb(colors.fill), ridge = hexRgb(colors.top);
-  const lit = mixRgb(fill, ridge, 0.5), dark = mixRgb(fill, [0, 0, 0], 0.14);
-  const haze = hexRgb(pal.sky[1]), cap = pal.caps && hexRgb(pal.caps);
-  const far = key === 'far', strip = far ? 18 : key === 'mid' ? 7 : 3;
-  const cols = ys.map((_, x) => {
-    const slope = (ys[(x + 3) % P] - ys[(x + P - 3) % P]) * sunDir;   // over 6 px, so small bumps don't stripe
-    const face = slope > 1 ? lit : slope < -1 ? dark : fill;
-    const depth = strip + Math.round(strip * 0.25 * Math.sin(x * 0.21));
-    return { face, depth, capEnd: cap ? 34 + Math.round(2 * Math.sin(x * 0.7) + hash(x + seed) * 2) : -1 };
-  });
-  pixels((x, y) => {
-    const dy = y - ys[x], { face, depth, capEnd } = cols[x];
-    if (dy < 0) return null;
-    let c = dy === 0 ? ridge : dy < depth - 2 || (dy < depth && bayer(x, y) < 0.5) ? face : fill;
-    if (far && y < capEnd && dy < 14) c = face === dark ? mixRgb(cap, fill, 0.35) : cap;
-    if (!far && dy > 10 && (dy === 14 || dy === 28) && (x + y) & 1) c = dark;         // field contours
-    if (far && y > 64 && bayer(x, y) < clamp01((y - 64) / 40) * 0.5) c = mixRgb(c, haze, 0.4);   // haze
-    if (key === 'near' && dy > 6 && hash(x * 977 + y + seed) < 0.05) c = dark;  // speckle
-    return c;
-  });
-  if (key === 'mid') {
-    for (let i = 0; i < 26; i++) {
-      const x = 8 + Math.floor(hash(seed + i) * (P - 16));
-      DECOR[pal.decor.kind](g, x, ys[x] + 2, pal.decor);
-    }
-  } else if (key === 'near') {
-    for (let i = 0; i < 14; i++) {
-      const x = 6 + Math.floor(hash(seed + i) * (P - 12)), y = ys[x] + 4;
-      disc(g, x, y - 3, 5, colors.top); disc(g, x + 1, y - 2, 4, colors.fill);
-    }
-  }
-};
-
-const basic = {
-  layers: [
-    { period: 512, top: 20, factor: 0.1, paint: paintHills('far') },
-    { period: 512, top: 70, factor: 0.25, head: 40, paint: paintHills('mid') },
-    { period: 384, top: 105, factor: 0.5, paint: paintHills('near') },
-  ],
-  clouds: { kind: 'puffy', count: 6 },
-};
-const SCENES = { country, city };
+const SCENES = { country, desert, snow, city, moon, volcano };
 
 function buildLayer(spec, pal) {
   const { period: P, top, head = 0 } = spec, h = H - top + SLACK + 8;
@@ -180,7 +103,7 @@ const scenes = new Map();
 
 export function sceneFor(pal) {
   if (!scenes.has(pal)) {
-    const def = SCENES[pal.scene] ?? basic;
+    const def = SCENES[pal.scene];
     scenes.set(pal, { pal, def, sky: buildSky(pal), clouds: buildClouds(pal, def.clouds), layers: def.layers.map(spec => buildLayer(spec, pal)) });
   }
   return scenes.get(pal);

@@ -3,6 +3,8 @@
 // focus highlight moves with the arrow keys; Enter/Space select, Esc goes back).
 
 import { PALETTES } from '../render/palettes.js';
+import { withIcons } from '../render/icons.js';
+import { drawThumb } from '../render/thumbs.js';
 import * as garage from './garage.js';
 import * as fullscreen from './fullscreen.js';
 import { WORLDS, worldLevels, worldStars, worldOpen, isUnlocked } from '../game/progress.js';
@@ -25,10 +27,7 @@ const pct = v => `${Math.round(v * 100)}%`;
 const btn = (act, label, { arg = '', disabled = false, cls = '', hint = '' } = {}) =>
   `<button type="button" class="${cls}" data-act="${act}" data-arg="${arg}" data-hint="${hint}"${hint ? ` aria-label="${hint}"` : ''}${disabled ? ' disabled' : ''}>${label}</button>`;
 
-const swatch = world => {
-  const p = PALETTES[world];
-  return `<i class="swatch" style="background:linear-gradient(${p.sky[0]},${p.sky[1]} 58%,${p.grass.mid} 58%,${p.ground.fill} 70%)"></i>`;
-};
+const thumb = world => `<canvas class="thumb" data-world="${world}" width="128" height="56"></canvas>`;
 
 const VOLUMES = [['master', 'Ήχος γενικά'], ['music', 'Μουσική'], ['sfx', 'Εφέ']];
 const ARROWS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
@@ -108,8 +107,9 @@ const SCREENS = {
       const open = worldOpen(save, w.id), has = worldLevels(w.id).length > 0;
       const { got, max } = worldStars(save, w.id);
       const info = open ? `★ ${got}/${max}` : has ? '🔒' : 'Σύντομα';
-      return btn('world', `${swatch(w.id)}<b>${w.name}</b><span>${info}</span>`, { arg: w.id, disabled: !open, cls: 'card' });
+      return btn('world', `${thumb(w.id)}<b>${w.name}</b><span>${info}</span>`, { arg: w.id, disabled: !open, cls: 'card' });
     }).join('')}</div><div class="row">${btn('title', 'Πίσω')}${btn('codes', 'Κωδικός πίστας')}</div></div>`,
+    after: root => root.querySelectorAll('.thumb').forEach(cv => drawThumb(cv, PALETTES[cv.dataset.world])),
   },
 
   codes: {
@@ -242,7 +242,7 @@ export class Menus {
   render() {
     const wallet = WALLET.has(this.name) ? `<div id="wallet">● ${this.save.coins}</div>` : '';
     const ctx = { save: this.save, confirm: this.data.confirm };
-    this.root.innerHTML = wallet + SCREENS[this.name].html(ctx, this.data);
+    this.root.innerHTML = withIcons(wallet + SCREENS[this.name].html(ctx, this.data));
     SCREENS[this.name].after?.(this.root, ctx, this.data);
   }
 

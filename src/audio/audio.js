@@ -1,9 +1,12 @@
 // Audio facade: lazy AudioContext (browsers need a user gesture), buses, settings, wiring helpers.
 // Every method is a safe no-op while the context is unavailable.
 
-import { Sfx, landParams } from './sfx.js';
+import { Sfx, landParams, semitones } from './sfx.js';
 import { Engine } from './engine.js';
 import { Music } from './music.js';
+
+const FAST = 7, SLOW = 4, CALM_AFTER = 2.5;   // m/s at which the music gets lively, and calms down after s
+const STING = 1.6;                            // s the music stays quiet under the finish jingle
 
 export class GameAudio {
   // settings: the save's settings object (shared); onSave is called after every change.
@@ -14,6 +17,8 @@ export class GameAudio {
     this.world = null;
     this.prevState = null;
     this.lastCrumble = -1;
+    this.slowFor = 0;
+    this.stingUntil = 0;
     this.onChange = () => {};   // called after mute/volume changes (UI hook)
     const init = () => {
       this.init();
@@ -91,20 +96,28 @@ export class GameAudio {
         if (now - this.lastCrumble > 0.15) s.play('crumble');
         this.lastCrumble = now;
       } else if (['flag', 'trick', 'explode', 'finish', 'boost', 'spring', 'piston', 'lift', 'click', 'hop'].includes(e.type)) {
-        s.play(e.type);
+        s.play(e.type, 1, e.type === 'finish' ? semitones(this.music.key) : 1);
+        if (e.type === 'finish') this.stingUntil = this.ctx.currentTime + STING;
         if (e.type === 'explode' && e.cause === 'lava') s.play('sizzle');
       }
     }
   }
 
-  // Per frame: engine, scrape loop, music ducking and the «lost» sting.
-  update(run, timeScale, scraping) {
+  // Per frame: engine, scrape loop, the music's layers and mood, and the «lost» jingle.
+  // `show`: null while playing, 'menu' (the bot drives behind the menus) or 'paused'.
+  update(run, dt, timeScale, scraping, show = null) {
     if (!this.ctx) return;
-    const state = run.state;
+    const state = show ? 'idle' : run.state, { music } = this;
     this.engine.update(run.car, state === 'playing' && !document.hidden, timeScale);
     this.sfx.setScraping(scraping && state === 'playing');
-    this.music.setDucked(state === 'exploding' || state === 'lost');
-    if (state === 'lost' && this.prevState !== 'lost') this.sfx.play('lost');
+
+    const speed = Math.abs(run.car.forwardSpeed);
+    this.slowFor = speed < SLOW ? this.slowFor + dt : 0;
+    if (show === 'menu' || speed > FAST) music.setLively(true);
+    else if (this.slowFor > CALM_AFTER && show !== 'paused') music.setLively(false);
+    music.setMood(show === 'paused' ? 'paused' : state === 'exploding' || state === 'lost' || this.ctx.currentTime < this.stingUntil ? 'sting'
+      : state === 'playing' && timeScale < 0.8 ? 'slowmo' : 'open');
+    if (state === 'lost' && this.prevState !== 'lost') this.sfx.play('lost', 1, semitones(music.key));
     this.prevState = state;
   }
 }

@@ -1,14 +1,11 @@
 // Terrain: column-by-column ground whose look follows the surface under each column
-// (grass, sand, snow, ice, ...), with a world-anchored texture and a 4 px surface band,
-// plus loops drawn as thick bands on pillars.
+// (grass, sand, snow, ice, ...), with a world-anchored texture and a 4 px surface band.
 
-import { groundAt } from '../game/terrain.js';
 import { makeCanvas } from './sprites.js';
 import { hash } from './hash.js';
 import { drawBuried } from './underground.js';
 
 const TILE = 128;
-const BAND = 0.9;        // loop band thickness (m)
 const PX = 16;
 
 // Per surface: tile colours (fill, dark, light), the 4 surface rows from the top, and `deco`
@@ -200,11 +197,11 @@ export function drawGround(ctx, run, pal, view, t = 0, buried = null) {
 
   if (buried) drawBuried(ctx, run.terrain, buried, pal, view);
 
-  // Cliff faces next to pits and risers.
+  // Cliff faces next to pits and risers (the end hills climb 3-4 px per column: not a cliff).
   for (let c = 0; c < W; c++) {
     const top = tops[c];
     if (top >= H) continue;
-    if (tops[c - 1] - top > 3 || tops[c + 1] - top > 3 || (c > 0 && tops[c - 1] === Infinity) || (c < W - 1 && tops[c + 1] === Infinity)) {
+    if (tops[c - 1] - top > 4 || tops[c + 1] - top > 4 || (c > 0 && tops[c - 1] === Infinity) || (c < W - 1 && tops[c + 1] === Infinity)) {
       ctx.fillStyle = (LOOKS[surfs[c]] ?? ground).dark;
       ctx.fillRect(c, top + 3, 1, H);
     }
@@ -279,51 +276,6 @@ export function drawGround(ctx, run, pal, view, t = 0, buried = null) {
     }
   }
   return tops;
-}
-
-export function drawLoops(ctx, run, pal, view) {
-  const { W, H, camPxX, camPxY } = view;
-  const sx = x => Math.round(x * PX) - camPxX + W / 2;
-  const sy = y => Math.round(H / 2 - y * PX + camPxY);
-  const { ground, grass } = pal;
-
-  // Support posts under the sides of each loop.
-  for (const l of run.terrain.loops) {
-    if (Math.abs(l.x * PX - camPxX) > W / 2 + (l.r + 2) * PX) continue;
-    for (const side of [-1, 1]) {
-      const px = l.x + side * (l.r + BAND / 2), gy = groundAt(run.terrain, px).y;
-      if (gy === -Infinity) continue;
-      const x = sx(px) - 6, top = sy(l.y), bottom = sy(gy);
-      ctx.fillStyle = ground.dark; ctx.fillRect(x, top, 12, bottom - top + 2);
-      ctx.fillStyle = ground.fill; ctx.fillRect(x + 2, top, 8, bottom - top + 2);
-      ctx.fillStyle = ground.light; ctx.fillRect(x + 2, top, 2, bottom - top + 2);
-      ctx.fillStyle = ground.dark;
-      for (let y = top + 10; y < bottom; y += 14) ctx.fillRect(x + 2, y, 8, 2);
-    }
-  }
-
-  ctx.fillStyle = dirtPattern(ctx, ground);
-  ctx.strokeStyle = ground.dark;
-  ctx.lineWidth = 1;
-  for (const line of run.terrain.polylines) {
-    if (line.kind !== 'loop') continue;
-    const l = run.terrain.loops.find(k => Math.abs(Math.hypot(line[0].x - k.x, line[0].y - k.y) - k.r) < 1e-3);
-    if (!l || Math.abs(l.x * PX - camPxX) > W / 2 + (l.r + 2) * PX) continue;
-    ctx.beginPath();
-    line.forEach((p, i) => (i ? ctx.lineTo(sx(p.x), sy(p.y)) : ctx.moveTo(sx(p.x), sy(p.y))));
-    for (let i = line.length - 1; i >= 0; i--) {
-      const p = line[i], d = Math.hypot(p.x - l.x, p.y - l.y);
-      const k = (d + BAND) / d;
-      ctx.lineTo(sx(l.x + (p.x - l.x) * k), sy(l.y + (p.y - l.y) * k));
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();   // riding surface on the inside
-    line.forEach((p, i) => (i ? ctx.lineTo(sx(p.x), sy(p.y)) : ctx.moveTo(sx(p.x), sy(p.y))));
-    ctx.strokeStyle = grass.mid; ctx.lineWidth = 2; ctx.stroke();
-    ctx.strokeStyle = ground.dark; ctx.lineWidth = 1;
-  }
 }
 
 // Soft shadow of the car on the ground under it, from the column tops of this frame's drawGround.

@@ -59,7 +59,7 @@ function centroid(rows, ch, origin) {
 // Body colours shared by every car: shading of the paint plus glass, driver and trim.
 const bodyColors = (c, extra = {}) => ({
   Y: c, y: shade(c, 0.4), S: shade(c, 0.7), d: shade(c, -0.2), o: shade(c, -0.65), O: shade(c, -0.42),
-  w: '#6fc3f0', W: '#d0f0ff', h: '#d83a2a', s: '#f0b890', k: '#2a2630', g: '#a0a0a8', l: '#fffbd0', r: '#e02828', ...extra,
+  D: shade(c, -0.34), w: '#6fc3f0', W: '#d0f0ff', v: '#4a9cd4', k: '#2a2630', g: '#a0a0a8', l: '#fffbd0', r: '#e02828', ...extra,
 });
 
 // --- Car body -------------------------------------------------------------
@@ -83,11 +83,6 @@ function buildCar(color) {
   }
   // window with a diagonal glint
   for (let y = 2; y <= 8; y++) for (let x = left(y) + 2; x <= right(y) - 2; x++) g[y][x] = (x + y) % 9 === 0 ? 'W' : 'w';
-  // driver: red helmet, dark visor, face
-  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
-    if (Math.hypot(dx, dy) > 3.3) continue;
-    g[5 + dy][17 + dx] = dy < 0 || dx < -1 ? 'h' : dy === 0 && dx >= 1 ? 'k' : 's';
-  }
   // door, handle, lights
   for (let y = 11; y <= 16; y++) { g[y][13] = 'd'; g[y][28] = 'd'; }
   g[12][24] = 'g'; g[12][25] = 'g';
@@ -96,19 +91,65 @@ function buildCar(color) {
   // a bright highlight along the bonnet and roof line
   for (let x = 3; x < 42; x++) if (g[11][x] === 'y' && x % 7 !== 0) g[11][x] = 'S';
   for (let y = 1; y < 2; y++) for (let x = left(y) + 1; x < right(y) - 2; x++) if (g[y][x] === 'y') g[y][x] = 'S';
-  return finishBody(outline(g), color, {}, CAR_ORIGIN);
+  return finishBody(outline(shadePaint(g)), color, {}, CAR_ORIGIN, {
+    driver: { x: -4.5, y: -8.5, helmet: '#d83a2a' },
+    extras: [['#4a4650', -19, -12, 1, 8], ['#e02828', -19, -13, 2, 2],                      // aerial
+      ['#c8ccd4', 21, 1, 3, 2], ['#8a8e98', 21, 3, 3, 1], ['#c8ccd4', -23, 1, 2, 2], ['#8a8e98', -23, 3, 2, 1]],   // bumpers
+  });
 }
 
-function finishBody(rows, color, extra, origin) {
+// Volume: the paint of every column goes from light at its top to dark at its bottom, dithered.
+// The glass gets a darker lower edge.
+function shadePaint(g) {
+  for (let x = 0; x < g[0].length; x++) {
+    let top = -1;
+    for (let y = 0; y < g.length; y++) {
+      const c = g[y][x], paint = 'YySd'.includes(c);
+      if (paint && top < 0) top = y;
+      if (!paint && c !== 'A' && c !== 'a') top = -1;
+      if (c === 'w' && g[y + 1]?.[x] !== 'w' && g[y + 1]?.[x] !== 'W') g[y][x] = 'v';
+      if (c !== 'Y' && c !== 'd') continue;
+      const depth = (y - top) / 9 + ((x + y) & 1 ? 0.05 : -0.05);
+      g[y][x] = depth > 1.02 ? 'D' : depth > 0.62 || c === 'd' ? 'd' : depth < 0.2 ? 'y' : 'Y';
+    }
+  }
+  return g;
+}
+
+// `extras`: small fittings that stick out of the body ([colour, x, y, w, h] in px from the origin,
+// y down); they are decoration only, the collision shape does not include them.
+const PAD = { x: 8, y: 12 };
+function finishBody(rows, color, extra, origin, { driver, extras = [] }) {
+  const body = fromRows(rows.map(r => r.join('')), bodyColors(color, extra));
+  const canvas = makeCanvas(body.width + 2 * PAD.x, body.height + PAD.y), g = canvas.getContext('2d');
+  const o = { x: origin.x + PAD.x, y: origin.y + PAD.y };
+  for (const [col, x, y, w, h] of extras) { g.fillStyle = col; g.fillRect(o.x + x, o.y + y, w, h); }
+  g.drawImage(body, PAD.x, PAD.y);
   return {
-    canvas: fromRows(rows.map(r => r.join('')), bodyColors(color, extra)),
-    origin, brake: centroid(rows, 'r', origin), head: centroid(rows, 'l', origin),
+    canvas, origin: o, driver, width: body.width,
+    brake: centroid(rows, 'r', origin), head: centroid(rows, 'l', origin),
   };
+}
+
+// --- Driver: the head is drawn over the car, so it can lean and change expression -------------
+// h helmet, H its highlight, s skin, k dark, w white, m mouth
+const FACES = {
+  calm: ['..hhh..', '.hHHhh.', 'hhhhhhh', 'hhssksk', 'hhsssss', '.sssmm.', '..sss..'],
+  happy: ['..hhh..', '.hHHhh.', 'hhhhhhh', 'hhssksk', 'hhsssss', '.skwwk.', '..ssm..'],
+  scared: ['..hhh..', '.hHHhh.', 'hhhhhhh', 'hhswkwk', 'hhsssss', '.sskkk.', '..skk..'],
+};
+const SMALL_FACES = {
+  calm: ['.hHh.', 'hhhhh', 'hhsks', 'hssss', '.smm.'], happy: ['.hHh.', 'hhhhh', 'hhsks', 'hssss', '.kwk.'], scared: ['.hHh.', 'hhhhh', 'hhwkw', 'hsskk', '.skk.'],
+};
+function buildFaces(helmet, small) {
+  const colors = { h: helmet, H: shade(helmet, 0.45), s: '#f0b890', m: '#b8644c', k: '#2a2630', w: '#ffffff' };
+  return Object.fromEntries(Object.entries(small ? SMALL_FACES : FACES).map(([k, rows]) => [k, fromRows(rows, colors)]));
 }
 
 // --- Other cars: rasterised from the physics body polygons at 16 px/m, so the sprite fits
 // them by construction. A `look` adds the details; ops are painted in order and clipped to the
 // body. Coordinates are metres in the car's local frame (+x front, +y up, origin = centre of mass).
+// `extras` are fittings outside the body, see finishBody.
 const area2 = v => v.reduce((a, p, i) => a + p.x * v[(i + 1) % v.length].y - v[(i + 1) % v.length].x * p.y, 0);
 // Point inside a convex polygon, at least `margin` metres from every edge.
 function inside(verts, x, y, margin = 0) {
@@ -128,31 +169,42 @@ const LOOKS = {
   tzip: {
     accent: '#3c4c1c', helmet: '#e8a020', driver: [-0.4, 0.66, 0.2], window: 0.1, cabin: 1,
     ops: [['rect', 'A', -1.5, -0.25, 1.5, -0.1], ['rect', 'A', -1.25, 0.9, 0.45, 1.0], ['rect', 'k', 1.4, -0.2, 1.5, 0.0],
-      ['rect', 'd', -1.1, 0.0, -1.05, 0.34], ['rect', 'l', 1.38, 0.12, 1.5, 0.26], ['rect', 'r', -1.5, 0.12, -1.38, 0.26]],
+      ['rect', 'd', -1.1, 0.0, -1.05, 0.34], ['rect', 'l', 1.38, 0.12, 1.5, 0.26], ['rect', 'r', -1.5, 0.12, -1.38, 0.26],
+      ['rect', 'k', -0.42, 0.36, -0.38, 1.0], ['rect', 'g', -0.2, 0.2, -0.06, 0.24]],
+    extras: [['#20202a', -28, -9, 5, 11], ['#3a3a44', -29, -7, 1, 7], ['#8a8e98', -27, -5, 2, 3],   // spare wheel
+      ['#4a4a54', -17, -17, 22, 1], ['#fff4c0', -2, -19, 3, 2], ['#fff4c0', 3, -19, 3, 2], ['#6a5a40', -15, -20, 10, 3], ['#8a7858', -15, -20, 10, 1]],   // roof rack, lamps
   },
   mini: {
     accent: '#2f78b0', helmet: '#f0d020', driver: [-0.2, 0.5, 0.17], window: 0.1, cabin: 1,
-    ops: [['rect', 'A', -1.1, -0.2, 1.1, -0.1], ['rect', 'a', -1.1, 0.05, 1.1, 0.1], ['rect', 'l', 1.0, 0.06, 1.1, 0.19], ['rect', 'r', -1.1, 0.06, -1.0, 0.19]],
+    ops: [['rect', 'A', -1.1, -0.2, 1.1, -0.1], ['rect', 'a', -1.1, 0.05, 1.1, 0.1], ['rect', 'l', 1.0, 0.06, 1.1, 0.19], ['rect', 'r', -1.1, 0.06, -1.0, 0.19],
+      ['rect', 'g', -0.05, 0.02, 0.08, 0.06], ['rect', 'W', 0.62, 0.2, 0.92, 0.26]],
+    extras: [['#f4f8ff', -9, -13, 14, 1], ['#c8ccd4', 17, 0, 2, 2], ['#c8ccd4', -19, 0, 2, 2], ['#20202a', 7, -7, 2, 2]],   // white roof, bumpers, mirror
   },
   agonistiko: {
-    accent: '#f4f4f4', helmet: '#f4f4f4', driver: [-0.18, 0.46, 0.14], window: 0.04, cabin: 1,
+    accent: '#f4f4f4', helmet: '#f4f4f4', driver: [-0.18, 0.4, 0.14], window: 0.04, cabin: 1,
     ops: [['rect', 'a', -1.7, 0.0, 1.6, 0.06], ['rect', 'A', -1.7, -0.2, 1.7, -0.12], ['rect', 'a', -1.7, 0.2, -1.3, 0.25],
-      ['rect', 'l', 1.45, 0.0, 1.62, 0.1], ['rect', 'r', -1.7, 0.05, -1.62, 0.2]],
+      ['rect', 'l', 1.45, 0.0, 1.62, 0.1], ['rect', 'r', -1.7, 0.05, -1.62, 0.2], ['disc', 'a', -0.75, 0.06, 0.15], ['rect', 'k', -0.8, 0.0, -0.72, 0.14]],
+    extras: [['#2a2630', -26, -9, 2, 6], ['#2a2630', -21, -8, 1, 5], ['#e03a30', -29, -11, 11, 2], ['#ff8a7a', -29, -11, 11, 1], ['#2a2630', 24, 2, 6, 1]],   // rear wing, front splitter
   },
   teras: {
     accent: '#f0c020', helmet: '#e0e0e8', driver: [-0.2, 0.86, 0.2], window: 0.1, cabin: 1, chunky: true,
     ops: [['rect', 'A', -1.5, 0.0, 1.5, 0.12], ['rect', 'a', -1.5, 0.3, 1.5, 0.36], ['rect', 'l', 1.38, 0.38, 1.5, 0.52], ['rect', 'r', -1.5, 0.38, -1.38, 0.52],
       ['rect', 'k', 1.3, 0.1, 1.5, 0.2]],
+    extras: [['#8a8e98', -16, -22, 2, 16], ['#d8dce4', -16, -22, 1, 16], ['#4a4a54', -17, -23, 4, 1], ['#8a8e98', -12, -20, 2, 14], ['#d8dce4', -12, -20, 1, 14], ['#4a4a54', -13, -21, 4, 1]],   // exhaust stacks
   },
   selinakatos: {
     accent: '#8890a8', helmet: '#f4f4f4', driver: [-0.2, 0.56, 0.2], window: null, cabin: 1, hollow: 0.2,
     ops: [['rect', 'k', -0.5, 0.1, -0.1, 0.3], ['rect', 'A', -1.5, -0.15, 1.5, -0.05], ['rect', 'l', 1.38, -0.05, 1.5, 0.08], ['rect', 'r', -1.5, -0.05, -1.38, 0.08],
-      ['rect', 'a', 0.5, -0.05, 1.1, 0.0]],
+      ['rect', 'a', 0.5, -0.05, 1.1, 0.0], ['rect', 'G', -1.3, -0.04, -0.7, 0.06]],
+    extras: [['#8890a8', -16, -13, 1, 12], ['#e8ecf8', -20, -17, 2, 8], ['#c0c8dc', -18, -16, 1, 6], ['#8890a8', -17, -14, 1, 2], ['#ff5a50', -22, -14, 2, 1],   // dish
+      ['#8890a8', 17, -7, 1, 7], ['#7ae8ff', 16, -9, 3, 2]],   // lamp mast
   },
   baniera: {
     accent: '#4a90d0', helmet: '#7ad0f0', driver: [-0.05, 0.54, 0.2], window: null, cabin: 1,
     ops: [['rect', 'a', -1.15, 0.27, 1.15, 0.35], ['rect', 'A', -1.0, -0.2, 1.0, -0.12], ['disc', 'W', 0.45, 0.1, 0.07], ['disc', 'W', 0.7, 0.18, 0.05], ['disc', 'W', -0.6, 0.12, 0.06],
       ['rect', 'g', -1.05, 0.35, -0.9, 0.5], ['rect', 'l', 1.05, 0.1, 1.15, 0.2], ['rect', 'r', -1.15, 0.1, -1.05, 0.2]],
+    extras: [['#a8b0bc', -16, -19, 1, 12], ['#a8b0bc', -16, -20, 6, 1], ['#d8dce4', -12, -19, 4, 2],   // shower
+      ['#ffffff', 4, -8, 4, 3], ['#ffffff', 9, -7, 3, 2], ['#d0f0ff', 6, -10, 3, 3], ['#ffffff', -7, -7, 3, 2]],   // foam
   },
 };
 
@@ -183,22 +235,16 @@ function buildCarFrom(spec) {
     const test = shapeTests[kind](...a);
     cells((x, y, X, Y) => { if (g[y][x] !== '.' && test(X, Y)) g[y][x] = ch; });
   }
-  // driver: helmet, dark visor, face (same look as the Kitrinaki driver)
-  const [hx, hy, hr] = look.driver, r = hr * PX + 0.3;
-  cells((x, y, X, Y) => {
-    const dx = X - hx, dy = (Y - hy) * -1, d = Math.hypot(dx, dy) * PX;
-    if (d > r || g[y][x] === '.') return;
-    g[y][x] = dy < 0 || dx * PX < -r / 3 ? 'h' : dy < r / 3 && dx * PX >= r / 3 ? 'k' : 's';
-  });
   // wheel arches
   for (const w of spec.wheels) {
     cells((x, y, X, Y) => { if (g[y][x] !== '.' && g[y][x] !== 'x' && Math.hypot(X - w.x, Y - w.y) * PX < w.radius * PX + 1) g[y][x] = 'k'; });
   }
   // a highlight one pixel below the light top edge, on the paint only
   cells((x, y) => { if (g[y][x] === 'Y' && g[y - 1]?.[x] === 'y' && (x * 5 + y) % 11 > 2) g[y][x] = 'S'; });
-  const c = spec.color;
-  return finishBody(outline(g, ch => ch === '.' || ch === 'x'), c,
-    { a: look.accent, A: shade(look.accent, -0.3), h: look.helmet }, { x: ox, y: oy });
+  const c = spec.color, [hx, hy, hr] = look.driver;
+  return finishBody(outline(shadePaint(g), ch => ch === '.' || ch === 'x'), c,
+    { a: look.accent, A: shade(look.accent, -0.3), G: '#d8b048' }, { x: ox, y: oy },
+    { driver: { x: hx * PX, y: -hy * PX, helmet: look.helmet, small: hr < 0.18 }, extras: look.extras });
 }
 
 // --- Wheel: 24 rotation frames per radius, drawn per pixel so every angle is clean ----
@@ -279,7 +325,8 @@ export function getSprites(spec) {
   const body = spec.id === 'kitrinaki' ? buildCar(spec.color) : buildCarFrom(spec);
   const R = spec.wheels[0].radius * PX + 0.2;
   const s = {
-    car: body.canvas, carOrigin: body.origin, lights: { brake: body.brake, head: body.head },
+    car: body.canvas, carOrigin: body.origin, carWidth: body.width, lights: { brake: body.brake, head: body.head },
+    driver: { ...body.driver, faces: buildFaces(body.driver.helmet, body.driver.small) },
     wheel: Array.from({ length: WHEEL_FRAMES }, (_, i) => buildWheelFrame(i, R, !!LOOKS[spec.id]?.chunky)),
     coin: Array.from({ length: 6 }, (_, i) => buildCoinFrame(i)),
     flag: {
@@ -290,6 +337,12 @@ export function getSprites(spec) {
   };
   cache.set(spec.id, s);
   return s;
+}
+
+// The driver's head, on a context whose origin is the car's. lean/bob: px forward / down.
+export function drawDriver(ctx, { driver }, face = 'calm', lean = 0, bob = 0) {
+  const img = driver.faces[face], half = img.width / 2;
+  ctx.drawImage(img, Math.round(driver.x - half) + lean, Math.round(driver.y - half) + bob);
 }
 
 // Wheel frame for a body angle (CCW positive): clockwise rolling shows as forward motion.

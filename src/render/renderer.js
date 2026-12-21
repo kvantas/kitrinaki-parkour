@@ -4,11 +4,12 @@
 import { groundAt } from '../game/terrain.js';
 import { paletteFor } from './palettes.js';
 import { sceneFor, drawParallax } from './parallax.js';
-import { drawGround, drawLoops, drawShadow } from './ground.js';
+import { drawGround, drawShadow } from './ground.js';
+import { drawLoops } from './loops.js';
 import { drawWeather } from './weather.js';
 import { drawForeground } from './underground.js';
 import { drawObjects, interpolated } from './objects.js';
-import { getSprites, wheelFrame } from './sprites.js';
+import { drawDriver, getSprites, wheelFrame } from './sprites.js';
 import { drawDebug } from './debugOverlay.js';
 import { drawMiniWorld } from './minigames.js';
 
@@ -35,11 +36,11 @@ export function render(ctx, run, alpha, fx, mini = null) {
 
   drawParallax(ctx, scene, run.camera.x, run.camera.y, run.trackDef.start.y + 1.5, fx.t);
   drawWeather(ctx, pal.weather, view, fx.t, 0);
+  drawLoops(ctx, run, pal, view, false);
   const tops = drawGround(ctx, run, pal, view, fx.t, scene.def.buried);
-  drawLoops(ctx, run, pal, view);
   if (run.car.state === 'driving') {
     const c = interpolated(run.car.chassis, alpha);
-    drawShadow(ctx, view.sx(c.x), view.sy(c.y), Math.round(sprites.car.width * 0.5));
+    drawShadow(ctx, view.sx(c.x), view.sy(c.y), Math.round(sprites.carWidth * 0.5));
   }
   drawObjects(ctx, run, view, alpha, fx.t);
   drawFlags(ctx, run, sprites, view, fx.t);
@@ -51,7 +52,8 @@ export function render(ctx, run, alpha, fx, mini = null) {
     drawCar(ctx, mini.ghost, getSprites(mini.ghost.car.spec), view, alpha);
     ctx.globalAlpha = 1;
   }
-  drawCar(ctx, run, sprites, view, alpha, pal);
+  drawCar(ctx, run, sprites, view, alpha, pal, fx.driver);
+  drawLoops(ctx, run, pal, view, true, tops);
   fx.draw(ctx, view, 1);
   drawWeather(ctx, pal.weather, view, fx.t, 1, tops);
   if (scene.def.fore) drawForeground(ctx, scene.def.fore, tops, view);
@@ -75,9 +77,22 @@ function drawBeam(ctx, head) {
   }
 }
 
-function drawCar(ctx, run, sprites, view, alpha, pal = null) {
+// Spring strut between the body and a wheel, seen when the suspension stretches.
+function drawStrut(ctx, car, c, wheel, p, view) {
+  const x = wheel.x, y = wheel.y + 0.28, cos = Math.cos(c.angle), sin = Math.sin(c.angle);
+  const x0 = view.sx(c.x + x * cos - y * sin), y0 = view.sy(c.y + x * sin + y * cos), x1 = view.sx(p.x), y1 = view.sy(p.y);
+  const n = Math.max(1, Math.abs(y1 - y0), Math.abs(x1 - x0));
+  for (let i = 0; i <= n; i++) {
+    ctx.fillStyle = i % 3 ? '#4a4650' : '#c8ccd4';
+    ctx.fillRect(Math.round(x0 + (x1 - x0) * i / n) - 1, Math.round(y0 + (y1 - y0) * i / n), 3, 1);
+  }
+}
+
+function drawCar(ctx, run, sprites, view, alpha, pal = null, driver = null) {
   const car = run.car;
   if (car.state === 'driving') {
+    const body = interpolated(car.chassis, alpha);
+    car.wheels.forEach((w, i) => drawStrut(ctx, car, body, car.spec.wheels[i], interpolated(w.body, alpha), view));
     const c = interpolated(car.chassis, alpha), { brake, head } = sprites.lights;
     const a0 = ctx.globalAlpha;
     ctx.save();
@@ -85,6 +100,7 @@ function drawCar(ctx, run, sprites, view, alpha, pal = null) {
     ctx.rotate(-c.angle);
     if (pal?.night && head) { drawBeam(ctx, head); ctx.globalAlpha = a0; }
     ctx.drawImage(sprites.car, -sprites.carOrigin.x, -sprites.carOrigin.y);
+    drawDriver(ctx, sprites, driver?.face, Math.round(driver?.lean ?? 0), Math.round(driver?.bob ?? 0));
     if (brake && car.input?.brake) {   // brake lights glow
       const bx = Math.round(brake.x), by = Math.round(brake.y);
       ctx.globalAlpha = a0 * 0.45; ctx.fillStyle = '#ff3a2a'; ctx.fillRect(bx - 3, by - 2, 4, 4);

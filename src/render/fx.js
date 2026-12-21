@@ -3,6 +3,7 @@
 
 import { groundAt } from '../game/terrain.js';
 import { paletteFor } from './palettes.js';
+import { COUNTER } from './hud.js';
 import { Shake } from './shake.js';
 
 const MAX_PARTICLES = 400;
@@ -11,6 +12,20 @@ const FIRE = ['#fff4b0', '#ffc030', '#ff6020', '#a02010', '#402018'];
 const CONFETTI = ['#ff4a4a', '#ffd21f', '#3ad04a', '#4aa8f0', '#ffffff', '#c04af0'];
 const EMBERS = ['#fff4b0', '#ffc030', '#ff8020'];
 const EXHAUST = { idle: 3, gas: 16 };   // smoke puffs per second
+const FACE_TIME = 1.4;                  // s the driver smiles after a trick, a flag or the finish
+// What the wheels throw up on each surface: colours, gravity, drag, life (s), size, rate factor.
+// Grass uses the world's own dust; `wet`: water when it rains.
+const SPRAY = {
+  grass: { colors: null, chips: ['#6fce4a', '#3f8f3a'], rate: 1 },
+  sand: { colors: ['#f6dc9c', '#e8c47c', '#d8ac64'], rate: 1.3, size: [1, 3] },
+  snow: { colors: ['#ffffff', '#eaf4ff', '#cfe0f4'], rate: 1.4, size: [1, 3], g: 6, drag: 1, grow: 0 },
+  ice: { colors: ['#e8fcff', '#ffffff', '#9ae0f8'], rate: 0.5, size: [1, 1], g: 9, drag: 0.5, grow: 0 },
+  asphalt: { colors: ['#a0a4ac', '#80848c'], rate: 0.5, wet: { colors: ['#c8d4ec', '#e8f0ff', '#98a8cc'], rate: 1.6, size: [1, 2], g: 11, drag: 0.6, grow: 0 } },
+  rock: { colors: ['#9a9aa2', '#7a7a82'], chips: ['#56565e', '#a8a8b0'], rate: 0.6 },
+  regolith: { colors: ['#c8c0d8', '#aaa2b8', '#8a8298'], rate: 1, size: [1, 2], g: 3, drag: 0, grow: 0, life: [0.8, 1.5] },   // no air: clean arcs
+  metal: { colors: ['#ffe890', '#ffc040'], rate: 0.25, size: [1, 1], g: 12, drag: 0, grow: 0, life: [0.15, 0.3] },
+  wood: { colors: ['#d8b48a', '#b08a5a'], rate: 0.3 },
+};
 const SPEED_LINES = 15;                 // m/s above which wind streaks trail the car
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -47,12 +62,16 @@ export class Fx {
     this.boosting = 0;
     this.smoke = 0;
     this.wind = 0;
+    this.driver = { face: 'calm', lean: 0, bob: 0, happy: 0 };   // read by the renderer
+    this.later = [];      // [time, function]: effects that start with a delay
   }
 
   reset() {
     this.parts.length = 0;
     this.shake.trauma = 0;
     this.flash = 0;
+    this.later.length = 0;
+    this.driver.happy = 0;
   }
 
   add(p) {
@@ -64,12 +83,14 @@ export class Fx {
   handle(events, run) {
     this.pal = paletteFor(run.trackDef);
     for (const e of events) {
+      if (e.type === 'trick' || e.type === 'flag' || e.type === 'finish') this.driver.happy = FACE_TIME;
+      if (e.type === 'land') this.driver.bob = Math.min(2, e.speed / 5);
       if (e.type === 'coin') this.coin(e);
       else if (e.type === 'flag') this.sparkle(e.x, e.y + 3, 12, ['#7dff8a', '#ffffff'], 5);
       else if (e.type === 'trick') this.sparkle(e.x, e.y, 14, ['#ffe860', '#ffffff', '#ff9a30'], 6);
       else if (e.type === 'land') this.land(e, run);
       else if (e.type === 'explode') this.explode(e, run);
-      else if (e.type === 'finish') this.confetti(e);
+      else if (e.type === 'finish') { this.confetti(e); this.fireworks(e); }
       else if (e.type === 'boost') this.streaks(e.x, e.y, 12);
       else if (e.type === 'spring' || e.type === 'piston') this.spring(e);
       else if (e.type === 'hop') for (let i = 0; i < 6; i++) this.dustPuff(e.x, e.y - 0.6, (i % 2 ? 1 : -1) * rnd(1, 4), rnd(0, 0.4));
@@ -88,7 +109,7 @@ export class Fx {
     this.sparkle(e.x, e.y, 8, ['#ffe860', '#fff8c0', '#ffffff'], 4);
     this.add({ kind: 'star', x: e.x, y: e.y, life: 0.3, size: 4, color: '#ffffff' });
     this.add({ kind: 'ring', x: e.x, y: e.y, life: 0.25, size: 3, grow: 40, color: '#ffe860', fade: true });
-    this.add({ kind: 'text', text: '+1', x: e.x - 0.4, y: e.y + 0.3, vy: 2.5, drag: 1.5, life: 0.8, color: '#ffd21f', fade: true });
+    this.add({ kind: 'fly', x: e.x, y: e.y, life: 0.45 });   // the coin flies to the counter
   }
 
   land(e, run) {
@@ -103,6 +124,39 @@ export class Fx {
 
   dustPuff(x, y, vx, vy) {
     this.add({ x, y, vx, vy, g: -1.2, drag: 2, life: rnd(0.35, 0.8), size: Math.random() < 0.5 ? 2 : 3, grow: 5, color: this.pal.dust, fade: true, layer: 0 });
+  }
+
+  // One bit of what a wheel throws up from the surface it drives on.
+  spray(s, x, y, vx, vy) {
+    if (s.chips && Math.random() < 0.3) {
+      this.add({ x, y, vx: vx * 1.4, vy: vy * 1.6 + 1, g: 12, drag: 0.5, life: rnd(0.3, 0.6), size: 1, color: pick(s.chips), layer: 0 });
+    } else if (s.g) {   // falls back in an arc
+      this.add({ x, y, vx: vx * 1.5, vy: vy * 1.5 + rnd(0.5, 2), g: s.g, drag: s.drag, life: rnd(...(s.life ?? [0.35, 0.7])), size: Math.round(rnd(...s.size)), grow: s.grow, color: pick(s.colors), fade: true, layer: 0 });
+    } else {            // hangs in the air as dust
+      this.add({ x, y, vx, vy, g: -1.2, drag: 2, life: rnd(0.35, 0.8), size: Math.round(rnd(...(s.size ?? [2, 3]))), grow: 5, color: s.colors ? pick(s.colors) : this.pal.dust, fade: true, layer: 0 });
+    }
+  }
+
+  // Rockets bursting over the finish line, one after the other.
+  fireworks(e) {
+    [0.15, 0.5, 0.8, 1.15, 1.5].forEach((delay, i) => this.later.push([this.t + delay, () => {
+      const x = e.x + [-3, 4, 0, -5, 6][i], y = e.y + 7 + (i * 1.7) % 3, colors = [pick(CONFETTI), pick(CONFETTI), '#ffffff'];
+      this.add({ kind: 'ring', x, y, life: 0.3, size: 2, grow: 60, color: colors[0], fade: true });
+      for (let k = 0; k < 26; k++) {
+        const a = k / 26 * Math.PI * 2, s = k % 2 ? 7 : 4.5;
+        this.add({ kind: 'ember', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 3.5, drag: 1.6, life: rnd(0.7, 1.2), color: colors[k % 3] });
+      }
+    }]));
+  }
+
+  // The driver leans against the acceleration, looks scared in a long fall and smiles after a trick.
+  updateDriver(dt, run) {
+    const d = this.driver, { car } = run, c = car.chassis, { gas, brake } = car.input;
+    d.happy = Math.max(0, d.happy - dt);
+    const lean = car.airborne ? 0 : gas ? -1 : brake ? 1 : 0;
+    d.lean += (lean - d.lean) * Math.min(1, dt * 8);
+    d.bob += ((car.airborne && c.vy < -3 ? -1 : 0) - d.bob) * Math.min(1, dt * 9);
+    d.face = car.airborne && (c.vy < -9 || c.cos < 0.1) ? 'scared' : d.happy > 0 || run.state === 'finished' ? 'happy' : 'calm';
   }
 
   // Speed lines trailing behind the car.
@@ -180,6 +234,8 @@ export class Fx {
     this.pal = paletteFor(run.trackDef);
     this.scraping = false;
     if (run.state === 'playing') this.emit(dt, run);
+    this.updateDriver(dt, run);
+    while (this.later.length && this.later[0][0] <= this.t) this.later.shift()[1]();
 
     const parts = this.parts;
     let n = 0;
@@ -211,10 +267,13 @@ export class Fx {
     const pushing = car.input.gas || car.input.brake;
     const dir = Math.abs(fwd) > 1 ? Math.sign(fwd) : 1;
     car.wheels.forEach((w, i) => {
-      const rate = w.drive && w.body.contacts.length && (pushing || speed > 4) ? (pushing ? 26 : 0) + Math.min(speed, 18) * 1.2 : 0;
-      this.dust[i] += rate * dt;
+      const ground = w.drive && (pushing || speed > 4) && w.body.contacts[0];
+      if (!ground) return;
+      const look = SPRAY[ground.shapeA.userData?.surface ?? ground.shapeB.userData?.surface] ?? SPRAY.grass;
+      const s = look.wet && this.pal.weather === 'rain' ? look.wet : look;
+      this.dust[i] += ((pushing ? 26 : 0) + Math.min(speed, 18) * 1.2) * s.rate * dt;
       for (; this.dust[i] >= 1; this.dust[i]--) {
-        this.dustPuff(w.body.x - dir * 0.5, w.body.y - w.radius + 0.08, -dir * rnd(0.5, 2.5), rnd(0.5, 1.5));
+        this.spray(s, w.body.x - dir * 0.5, w.body.y - w.radius + 0.08, -dir * rnd(0.5, 2.5), rnd(0.5, 1.5));
       }
     });
 
@@ -279,6 +338,12 @@ export class Fx {
         const swap = Math.floor(p.angle / (Math.PI / 3)) % 2 !== 0;
         const w = swap ? p.h : p.size, h = swap ? p.size : p.h;
         ctx.fillRect(x - (w >> 1), y - (h >> 1), w, h);
+      } else if (p.kind === 'fly') {   // from where the coin was to the counter, faster and faster
+        p.from ??= [x, y];
+        const k = f * f, cx = Math.round(p.from[0] + (COUNTER.x - p.from[0]) * k), cy = Math.round(p.from[1] + (COUNTER.y - p.from[1]) * k - Math.sin(f * Math.PI) * 14);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#a86a00'; ctx.fillRect(cx - 2, cy - 3, 5, 7); ctx.fillRect(cx - 3, cy - 2, 7, 5);
+        ctx.fillStyle = '#ffd21f'; ctx.fillRect(cx - 2, cy - 2, 5, 5); ctx.fillStyle = '#fff08a'; ctx.fillRect(cx - 1, cy - 2, 2, 2);
       } else if (p.kind === 'streak') {
         ctx.fillRect(x, y, p.size, 1);
       } else if (p.kind === 'confetti') {
