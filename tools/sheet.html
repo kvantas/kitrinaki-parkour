@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!-- Contact sheet for checking the graphics: draws several levels and places side by side.
+     Open through the dev server, e.g. /tools/sheet.html?levels=1-2,4-2&x=20,80,200,320&cols=2&t=3&up=0
+     (t = animation time in s, up = metres the camera is raised, scale = CSS px per game px). -->
+<meta charset="utf-8">
+<title>Sheet</title>
+<style>
+  body { margin: 0; background: #1a1423; color: #fff; font: 12px sans-serif; display: grid; gap: 4px; }
+  canvas { image-rendering: pixelated; display: block; }
+</style>
+<script type="module">
+  import { LEVELS } from '../src/levels/index.js';
+  import { Run, STEP } from '../src/game/run.js';
+  import { Fx } from '../src/render/fx.js';
+  import { render } from '../src/render/renderer.js';
+  import { CARS } from '../src/cars/specs.js';
+  import { buildTerrain, groundAt } from '../src/game/terrain.js';
+
+  // First place with ground under it at or after x (null past the end of the level).
+  function solid(level, x) {
+    const terrain = buildTerrain(level);
+    while (x < terrain.endX && groundAt(terrain, x).y === -Infinity) x += 2;
+    return x < terrain.endX ? x : null;
+  }
+
+  const q = new URLSearchParams(location.search), list = (k, d) => (q.get(k) ?? d).split(',');
+  const scale = Number(q.get('scale') ?? 1.5), up = Number(q.get('up') ?? 0);
+  document.body.style.gridTemplateColumns = `repeat(${q.get('cols') ?? 2}, max-content)`;
+  for (const id of list('levels', '1-2,4-2')) for (const x of list('x', '20,120').map(Number)) {
+    const startX = solid(LEVELS[id], x);
+    if (startX === null) continue;
+    const run = new Run(LEVELS[id], CARS[q.get('car') ?? 'kitrinaki'], { startX }), fx = new Fx();
+    for (let i = 0; i < 60; i++) run.fixedUpdate(STEP);   // the car settles on its springs
+    run.camera.y += up;
+    fx.t = Number(q.get('t') ?? 3);
+    const cv = document.createElement('canvas');
+    cv.width = 384; cv.height = 216; cv.title = `${id} x=${x}`;
+    cv.style.width = `${384 * scale}px`;
+    document.body.append(cv);
+    render(cv.getContext('2d'), run, 0, fx);
+  }
+  document.title = 'Sheet ready';
+</script>

@@ -24,7 +24,22 @@ function ember(ctx, x, y, layer, i, t) {
   ctx.fillRect(x, y, layer + 1, layer + 1);
 }
 
-export function drawWeather(ctx, kind, view, t, layer) {
+// Raindrops bursting on the ground, moving with it.
+const SPLASHES = 16, SPLASH_LIFE = 0.3;
+function drawSplashes(ctx, tops, view, t) {
+  ctx.fillStyle = '#d8e0f0';
+  for (let i = 0; i < SPLASHES; i++) {
+    const phase = t / SPLASH_LIFE + hash(i + 60), n = Math.floor(phase), f = phase - n;
+    const x = Math.floor(mod(hash(i * 31 + n * 977) * view.W - view.camPxX, view.W)), y = tops[x];
+    if (!(y < view.H)) continue;
+    if (f < 0.35) ctx.fillRect(x, y - 1, 1, 1);
+    else { const r = f < 0.7 ? 1 : 2; ctx.fillRect(x - r, y - 1 - r, 1, 1); ctx.fillRect(x + r, y - 1 - r, 1, 1); }
+  }
+}
+
+// `tops`: the ground's top in every screen column; layer 1 stops there instead of falling
+// through the earth (over pits it goes on).
+export function drawWeather(ctx, kind, view, t, layer, tops = null) {
   const k = KINDS[kind];
   if (!k) return;
   const Wp = view.W + 2 * PAD, Hp = view.H + 2 * PAD, f = layer ? 1 : 0.45, speed = layer ? 1.3 : 0.7;
@@ -33,8 +48,10 @@ export function drawWeather(ctx, kind, view, t, layer) {
     const s = i * 13 + layer * 7001, v = 0.7 + 0.6 * hash(s + 3);
     const x = mod(hash(s + 1) * Wp + k.vx * speed * v * t - view.camPxX * f, Wp) - PAD + Math.round(Math.sin(t * 1.3 + i) * k.sway);
     const y = mod(hash(s + 2) * Hp + k.vy * speed * v * t + view.camPxY * f, Hp) - PAD;
+    if (tops && y + (kind === 'rain' ? 6 : 1) > tops[Math.max(0, Math.min(view.W - 1, Math.round(x)))]) continue;
     ctx.fillStyle = k.colors[i % k.colors.length];
     k.draw(ctx, Math.round(x), Math.round(y), layer, i, t);
   }
+  if (tops && kind === 'rain') drawSplashes(ctx, tops, view, t);
   ctx.globalAlpha = 1;
 }

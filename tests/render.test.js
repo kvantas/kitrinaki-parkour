@@ -2,6 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Shake } from '../src/render/shake.js';
 import { Camera, loopAt } from '../src/game/camera.js';
+import { buildTerrain, groundAt } from '../src/game/terrain.js';
+import { LEVEL_LIST } from '../src/levels/index.js';
+import { placeBuried, foreTop } from '../src/render/underground.js';
+import { country } from '../src/render/scenes/country.js';
+import { city } from '../src/render/scenes/city.js';
 
 test('shake: offset grows with trauma², decays to zero', () => {
   const s = new Shake();
@@ -40,4 +45,30 @@ test('camera: held at the loop centre inside a loop, lead does not flip, follows
   for (let i = 0; i < 480; i++) cam.update(dt, body, loops);
   assert.equal(cam.hold, 0);
   assert.ok(Math.abs(cam.y - 2) < 0.1);
+});
+
+test('buried things: well inside the earth in every level of their world', () => {
+  for (const [world, scene] of [['1', country], ['4', city]]) for (const level of LEVEL_LIST.filter(l => l.id.startsWith(`${world}-`))) {
+    const terrain = buildTerrain(level), list = placeBuried(terrain, scene.buried);
+    assert.ok(list.length > 10, `level ${level.id}: ${list.length} things`);
+    for (const { item, x, y } of list) for (let px = x; px <= x + item.w; px += 4) {
+      const top = -groundAt(terrain, px / 16).y * 16;
+      assert.ok(y >= top + 1, `level ${level.id} x=${(px / 16).toFixed(1)}: top ${top.toFixed(1)}, thing at ${y}`);
+    }
+  }
+});
+
+test('foreground silhouettes stay below the ground line and sink away at pits', () => {
+  const tops = new Float32Array(384).fill(150), item = { w: 40, h: 22 };
+  assert.equal(foreTop(tops, 100, item, 216), 194);
+  assert.ok(foreTop(new Float32Array(384).fill(200), 100, item, 216) >= 206, 'under a low track');
+  for (let c = 120; c < 384; c++) tops[c] = Infinity;            // a pit from column 120 on
+  assert.ok(foreTop(tops, 100, item, 216) >= 216, 'hidden while it overlaps the pit');
+  let prev = Infinity;
+  for (let x = 79; x > 20; x--) {                                 // moving away from the pit it rises smoothly
+    const y = foreTop(tops, x, item, 216);
+    assert.ok(y <= prev && (prev === Infinity || prev - y <= 3));
+    prev = y;
+  }
+  assert.equal(prev, 194);
 });

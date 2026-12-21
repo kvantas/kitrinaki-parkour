@@ -5,18 +5,21 @@
 import { groundAt } from '../game/terrain.js';
 import { makeCanvas } from './sprites.js';
 import { hash } from './hash.js';
+import { drawBuried } from './underground.js';
 
-const TILE = 64;
+const TILE = 128;
 const BAND = 0.9;        // loop band thickness (m)
 const PX = 16;
 
 // Per surface: tile colours (fill, dark, light), the 4 surface rows from the top, and `deco`
-// that paints surface-specific features into the tile. Grass is the world's own dirt and grass.
+// that paints surface-specific features into the tile. `bed`: bands that follow the surface
+// [from, thickness (px), colour, alpha], such as the gravel under a road. Grass is the world's own dirt and grass.
 const LOOKS = {
   sand: { fill: '#e8c47c', dark: '#c9a05c', light: '#f6dc9c', rows: ['#f6dc9c', '#eacb88', '#eacb88', '#c9a05c'], deco: sandDeco },
   snow: { fill: '#b8cce0', dark: '#8fa8c4', light: '#e4f0fc', rows: ['#ffffff', '#ffffff', '#eef6ff', '#c8dcf0'], deco: snowDeco },
   ice: { fill: '#6cb8e0', dark: '#4c94c4', light: '#b4e8fc', rows: ['#e8fcff', '#bff0ff', '#9ae0f8', '#6cb8e0'], deco: iceDeco },
-  asphalt: { fill: '#4a4e58', dark: '#34373e', light: '#62666f', rows: ['#7a7e88', '#5a5e68', '#5a5e68', '#34373e'], deco: asphaltDeco },
+  asphalt: { fill: '#4a4e58', dark: '#34373e', light: '#62666f', rows: ['#7a7e88', '#5a5e68', '#5a5e68', '#34373e'], deco: asphaltDeco,
+    bed: [[7, 6, '#7c7468', 0.4], [13, 2, '#1c1e26', 0.5]] },
   rock: { fill: '#7a7a82', dark: '#56565e', light: '#9a9aa2', rows: ['#a8a8b0', '#8a8a92', '#8a8a92', '#56565e'], deco: rockDeco },
   regolith: { fill: '#8a8298', dark: '#625a72', light: '#aaa2b8', rows: ['#bab2c8', '#9a92a8', '#9a92a8', '#625a72'], deco: regolithDeco },
   metal: { fill: '#6c7684', dark: '#454c58', light: '#9aa4b4', rows: ['#c4ccd8', '#8e98a8', '#8e98a8', '#454c58'], deco: metalDeco },
@@ -33,35 +36,35 @@ const put = (g, color, x, y, w = 1, h = 1) => {
 };
 
 function sandDeco(g, l) {
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 56; i++) {
     const x = Math.floor(hash(i * 5 + 11) * TILE), y = Math.floor(hash(i * 5 + 12) * TILE);
     put(g, l.light, x, y, 5, 1); put(g, l.dark, x + 1, y + 1, 5, 1);
   }
 }
 function snowDeco(g, l) {
-  for (let i = 0; i < 26; i++) put(g, i % 3 ? l.light : '#ffffff', Math.floor(hash(i * 3 + 21) * TILE), Math.floor(hash(i * 3 + 22) * TILE));
+  for (let i = 0; i < 104; i++) put(g, i % 3 ? l.light : '#ffffff', Math.floor(hash(i * 3 + 21) * TILE), Math.floor(hash(i * 3 + 22) * TILE));
 }
 function iceDeco(g, l) {
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 24; i++) {
     const x = Math.floor(hash(i * 5 + 31) * TILE), y = Math.floor(hash(i * 5 + 32) * TILE);
     for (let k = 0; k < 4; k++) put(g, k % 2 ? '#ffffff' : l.light, x + k, y - k);
   }
 }
 function asphaltDeco(g, l) {
-  for (let i = 0; i < 40; i++) put(g, i % 2 ? l.light : l.dark, Math.floor(hash(i * 3 + 41) * TILE), Math.floor(hash(i * 3 + 42) * TILE));
+  for (let i = 0; i < 160; i++) put(g, i % 2 ? l.light : l.dark, Math.floor(hash(i * 3 + 41) * TILE), Math.floor(hash(i * 3 + 42) * TILE));
 }
 function rockDeco(g, l) {
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 34; i++) {
     const x = Math.floor(hash(i * 5 + 51) * TILE), y = Math.floor(hash(i * 5 + 52) * TILE), w = 8 + Math.floor(hash(i + 53) * 8), h = 5 + Math.floor(hash(i + 54) * 5);
     put(g, l.dark, x, y, w, h); put(g, l.fill, x + 1, y + 1, w - 2, h - 2); put(g, l.light, x + 1, y + 1, w - 3, 1);
   }
 }
 function regolithDeco(g, l) {
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 20; i++) {
     const x = Math.floor(hash(i * 5 + 61) * TILE), y = Math.floor(hash(i * 5 + 62) * TILE), r = 3 + (i % 3);
     put(g, l.dark, x, y + 1, r * 2, r); put(g, l.light, x, y, r * 2, 1); put(g, l.dark, x + 1, y + 1, r * 2 - 2, 1);
   }
-  for (let i = 0; i < 20; i++) put(g, l.light, Math.floor(hash(i * 3 + 66) * TILE), Math.floor(hash(i * 3 + 67) * TILE));
+  for (let i = 0; i < 80; i++) put(g, l.light, Math.floor(hash(i * 3 + 66) * TILE), Math.floor(hash(i * 3 + 67) * TILE));
 }
 function metalDeco(g, l) {
   for (let y = 0; y < TILE; y += 16) put(g, l.dark, 0, y, TILE, 1);
@@ -73,10 +76,10 @@ function woodDeco(g, l) {
     put(g, l.dark, 0, y, TILE, 1); put(g, l.light, 0, y + 1, TILE, 1);
     put(g, l.dark, (y * 5 + 13) % TILE, y + 1, 1, 7);
   }
-  for (let i = 0; i < 3; i++) put(g, l.dark, Math.floor(hash(i + 71) * TILE), Math.floor(hash(i + 72) * 7) * 8 + 4, 3, 2);
+  for (let i = 0; i < 12; i++) put(g, l.dark, Math.floor(hash(i + 71) * TILE), Math.floor(hash(i + 172) * TILE / 8) * 8 + 4, 3, 2);
 }
 function lavaDeco(g, l, frame) {
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 72; i++) {
     const x = Math.floor(hash(i * 7 + frame * 131 + 81) * TILE), y = Math.floor(hash(i * 7 + frame * 131 + 82) * TILE);
     put(g, i % 3 ? l.light : l.dark, x, y, 2 + (i % 3), 2);
   }
@@ -94,9 +97,9 @@ function buildTile(l, frame = 0) {
   return cv;
 }
 
-// Seamless dirt tile (128 px, so the repeat is hard to spot): speckles, faint strata and
-// pebbles of several sizes lit from the top left, derived only from tile coordinates.
-const DIRT = 128;
+// Seamless dirt tile (256 px, so the repeat is hard to spot): speckles, faint strata and small
+// pebbles lit from the top left, derived only from tile coordinates. Bigger things: underground.js.
+const DIRT = 256;
 function buildDirt(ground) {
   const cv = makeCanvas(DIRT, DIRT), g = cv.getContext('2d');
   const dot = (color, x, y, w = 1, h = 1) => {
@@ -104,7 +107,7 @@ function buildDirt(ground) {
     for (const ox of [0, -DIRT]) for (const oy of [0, -DIRT]) g.fillRect(x + ox, y + oy, w, h);
   };
   g.fillStyle = ground.fill; g.fillRect(0, 0, DIRT, DIRT);
-  for (let i = 0; i < 10; i++) {          // strata: short wavy dark streaks
+  for (let i = 0; i < 40; i++) {          // strata: short wavy dark streaks
     const x = Math.floor(hash(i * 4 + 301) * DIRT), y = Math.floor(hash(i * 4 + 302) * DIRT), len = 10 + Math.floor(hash(i * 4 + 303) * 18);
     for (let k = 0; k < len; k++) dot(ground.dark, x + k, y + Math.round(Math.sin(k * 0.35 + i) * 1.2));
   }
@@ -113,13 +116,12 @@ function buildDirt(ground) {
     if (h < 0.07) dot(ground.dark, x, y);
     else if (h > 0.965) dot(ground.light, x, y);
   }
-  for (let i = 0; i < 22; i++) {          // pebbles: dark rim, stone body, light top-left
+  for (let i = 0; i < 60; i++) {          // pebbles: dark rim, stone body, light top-left
     const x = Math.floor(hash(i * 3 + 1) * DIRT), y = Math.floor(hash(i * 3 + 2) * DIRT);
-    const w = 2 + Math.floor(hash(i * 3 + 3) * 4), h = Math.max(2, w - 1 - (i % 2));
+    const w = 1 + Math.floor(hash(i * 3 + 3) * 3), h = Math.max(2, w - 1 - (i % 2));
     dot(ground.dark, x, y + 1, w + 2, h); dot(ground.dark, x + 1, y, w, h + 2);
     dot(ground.stone, x + 1, y + 1, w, h);
     dot(ground.light, x + 1, y + 1, Math.max(1, w - 2), 1);
-    if (w > 3) dot(ground.dark, x + w - 1, y + h - 1, 1, 1);
   }
   return cv;
 }
@@ -144,7 +146,9 @@ const hcol = new Float32Array(384);   // hash of each column's world x, once per
 const origin = new DOMMatrix();       // reused pattern transform
 const groundLines = new WeakMap();    // terrain → its 'ground' polylines
 
-export function drawGround(ctx, run, pal, view, t = 0) {
+// `buried`: surface name → things lying in it (a scene's, see parallax.js).
+// Returns the y of the ground's top in every screen column (Infinity over pits).
+export function drawGround(ctx, run, pal, view, t = 0, buried = null) {
   const { W, H, camPxX, camPxY } = view;
   const { ground, grass } = pal;
   const frame = Math.floor(t * 4) % 3;
@@ -194,6 +198,8 @@ export function drawGround(ctx, run, pal, view, t = 0) {
     if (c === x0) { runTop = top; runPat = pat; }
   }
 
+  if (buried) drawBuried(ctx, run.terrain, buried, pal, view);
+
   // Cliff faces next to pits and risers.
   for (let c = 0; c < W; c++) {
     const top = tops[c];
@@ -201,6 +207,15 @@ export function drawGround(ctx, run, pal, view, t = 0) {
     if (tops[c - 1] - top > 3 || tops[c + 1] - top > 3 || (c > 0 && tops[c - 1] === Infinity) || (c < W - 1 && tops[c + 1] === Infinity)) {
       ctx.fillStyle = (LOOKS[surfs[c]] ?? ground).dark;
       ctx.fillRect(c, top + 3, 1, H);
+    }
+  }
+
+  // Bands that follow the surface: topsoil, the gravel under a road.
+  for (let c = 0; c < W; c++) {
+    const bed = tops[c] < H && (LOOKS[surfs[c]] ?? ground).bed;
+    if (bed) for (const [d, h, color, alpha] of bed) {
+      const wobble = hash((camPxX + c) >> 2) > 0.5 ? 1 : 0;
+      ctx.globalAlpha = alpha; ctx.fillStyle = color; ctx.fillRect(c, tops[c] + d + wobble, 1, h);
     }
   }
 
@@ -258,8 +273,12 @@ export function drawGround(ctx, run, pal, view, t = 0) {
       ctx.fillStyle = '#ff8a30';
       for (const [from, to, alpha] of GLOW) { ctx.globalAlpha = alpha; ctx.fillRect(c, top - to + (hash(wx + frame * 17) > 0.7 ? 1 : 0), 1, to - from); }
       ctx.globalAlpha = 1;
+    } else if (pal.weather === 'rain' && hash((wx >> 4) + 9500) < 0.4) {   // puddles mirror the sky and shimmer
+      ctx.fillStyle = hash(wx * 3 + Math.floor(t * 4) * 71) > 0.8 ? '#ffe8c8' : pal.puddle;
+      ctx.fillRect(c, top, 1, 1);
     }
   }
+  return tops;
 }
 
 export function drawLoops(ctx, run, pal, view) {

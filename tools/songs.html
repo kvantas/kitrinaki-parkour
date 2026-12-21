@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<!-- Song check: renders every song offline, shows its loudness, and plays it.
+     Open through the dev server: /tools/songs.html (?songs=1,4 for some, &post=URL sends the WAVs there). -->
+<meta charset="utf-8">
+<title>Songs</title>
+<style>
+  body { margin: 2em; background: #1a1423; color: #fff; font: 15px sans-serif; }
+  td, th { padding: 0.4em 1em; text-align: right; } td:first-child { text-align: left; }
+  .bad { color: #ff8a7a; }
+</style>
+<table><thead><tr><th>Song<th>Loop (s)<th>Peak (dBFS)<th>Loudness (dB RMS)<th title="sharpest edge at the loop point, compared with the sharpest one in the song (1 or more = a click)">Loop edge<th></thead><tbody></tbody></table>
+<script type="module">
+  import { Music, parseSong, stepLength } from '../src/audio/music.js';
+  import { SONGS } from '../src/audio/songs.js';
+
+  const RATE = 44100, q = new URLSearchParams(location.search), db = v => 20 * Math.log10(v || 1e-9);
+
+  // The whole song and the first two bars of its repeat, at full volume without the game's compressor.
+  async function renderSong(song) {
+    const len = (from, to) => { let s = 0; for (let i = from; i < to; i++) s += stepLength(song, i); return s; };
+    const loopAt = 0.05 + len(0, song.steps), total = loopAt + len(song.loopStart, song.loopStart + 32);
+    const ctx = new OfflineAudioContext(2, Math.ceil(total * RATE), RATE);
+    const noise = ctx.createBuffer(1, RATE, RATE), d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const music = new Music(ctx, ctx.destination, noise);
+    music.begin(song);
+    music.scheduleUntil(total);
+    return { buffer: await ctx.startRendering(), loopAt, loop: loopAt - 0.05 - len(0, song.loopStart) };
+  }
+
+  function measure({ buffer, loopAt }) {
+    const [l, r] = [buffer.getChannelData(0), buffer.getChannelData(1)], at = Math.round(loopAt * RATE);
+    let peak = 0, sum = 0, jump = 0, edge = 0;
+    for (let i = 0; i < l.length; i++) { peak = Math.max(peak, Math.abs(l[i]), Math.abs(r[i])); sum += (l[i] ** 2 + r[i] ** 2) / 2; if (i) edge = Math.max(edge, Math.abs(l[i] - l[i - 1])); }
+    for (let i = at - 400; i < at; i++) jump = Math.max(jump, Math.abs(l[i] - l[i - 1]));   // before the first new note
+    return { peak: db(peak), rms: db(Math.sqrt(sum / l.length)), jump: jump / edge };
+  }
+
+  function wav(buffer, gain) {
+    const ch = [buffer.getChannelData(0), buffer.getChannelData(1)], n = buffer.length, v = new DataView(new ArrayBuffer(44 + n * 4));
+    const text = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    text(0, 'RIFF'); v.setUint32(4, 36 + n * 4, true); text(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);
+    v.setUint32(24, RATE, true); v.setUint32(28, RATE * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); text(36, 'data'); v.setUint32(40, n * 4, true);
+    for (let i = 0; i < n; i++) for (const c of [0, 1]) v.setInt16(44 + i * 4 + c * 2, Math.max(-1, Math.min(1, ch[c][i] * gain)) * 32767, true);
+    return new Blob([v], { type: 'audio/wav' });
+  }
+
+  const ids = q.get('songs')?.split(',') ?? Object.keys(SONGS);
+  for (const id of ids) {
+    const song = parseSong(SONGS[id]), out = await renderSong(song), m = measure(out);
+    const row = document.querySelector('tbody').insertRow();
+    row.innerHTML = `<td>${id} ${song.name}<td>${out.loop.toFixed(1)}<td class="${m.peak > -1 ? 'bad' : ''}">${m.peak.toFixed(1)}<td>${m.rms.toFixed(1)}<td>${m.jump.toFixed(2)}<td>`;
+    const player = document.createElement('audio'), file = wav(out.buffer, 0.7);
+    player.controls = true; player.src = URL.createObjectURL(file);
+    row.lastChild.append(player);
+    if (q.get('post')) await fetch(`${q.get('post')}/song${id}.wav`, { method: 'POST', body: await file.arrayBuffer() });
+  }
+  document.title = 'Songs ready';
+  if (q.get('post')) await fetch(`${q.get('post')}/songs.json`, { method: 'POST', body: document.querySelector('table').innerText });
+</script>

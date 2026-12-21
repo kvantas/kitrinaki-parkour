@@ -6,6 +6,7 @@ import { paletteFor } from './palettes.js';
 import { sceneFor, drawParallax } from './parallax.js';
 import { drawGround, drawLoops, drawShadow } from './ground.js';
 import { drawWeather } from './weather.js';
+import { drawForeground } from './underground.js';
 import { drawObjects, interpolated } from './objects.js';
 import { getSprites, wheelFrame } from './sprites.js';
 import { drawDebug } from './debugOverlay.js';
@@ -27,14 +28,14 @@ function makeView(ctx, cam, shake) {
 
 // `mini` (optional): the running mini-game, which may add scenery and a ghost car.
 export function render(ctx, run, alpha, fx, mini = null) {
-  const pal = paletteFor(run.trackDef);
+  const pal = paletteFor(run.trackDef), scene = sceneFor(pal);
   const sprites = getSprites(run.car.spec);
   const view = makeView(ctx, run.camera, fx.shake.offset());
   ctx.imageSmoothingEnabled = false;
 
-  drawParallax(ctx, sceneFor(pal), run.camera.x, run.camera.y, run.trackDef.start.y + 1.5, fx.t);
+  drawParallax(ctx, scene, run.camera.x, run.camera.y, run.trackDef.start.y + 1.5, fx.t);
   drawWeather(ctx, pal.weather, view, fx.t, 0);
-  drawGround(ctx, run, pal, view, fx.t);
+  const tops = drawGround(ctx, run, pal, view, fx.t, scene.def.buried);
   drawLoops(ctx, run, pal, view);
   if (run.car.state === 'driving') {
     const c = interpolated(run.car.chassis, alpha);
@@ -52,7 +53,8 @@ export function render(ctx, run, alpha, fx, mini = null) {
   }
   drawCar(ctx, run, sprites, view, alpha, pal);
   fx.draw(ctx, view, 1);
-  drawWeather(ctx, pal.weather, view, fx.t, 1);
+  drawWeather(ctx, pal.weather, view, fx.t, 1, tops);
+  if (scene.def.fore) drawForeground(ctx, scene.def.fore, tops, view);
 
   if (fx.flash > 0) {
     ctx.globalAlpha = Math.ceil(fx.flash * 4) / 5;

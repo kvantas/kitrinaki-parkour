@@ -1,64 +1,134 @@
-// Chiptune sequencer for SONGS: parses 16th-note step strings and schedules them
+// Chiptune sequencer for SONGS: turns the step strings of songs.js into notes and schedules them
 // ahead of the AudioContext clock (look-ahead pattern).
 
 import { SONGS } from './songs.js';
 
 const A4 = 440;
 const SEMITONE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const sharp = s => (s === '#' ? 1 : s === 'b' ? -1 : 0);
+const midiFreq = midi => A4 * 2 ** ((midi - 69) / 12);
 
-// 'A4' → 440, 'C4' → 261.63, 'F#3', 'Bb5'.
-export function noteFreq(name) {
+function noteMidi(name) {
   const m = /^([A-G])([#b]?)(-?\d)$/.exec(name);
   if (!m) throw new Error(`bad note: ${name}`);
-  const midi = 12 * (Number(m[3]) + 1) + SEMITONE[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
-  return A4 * 2 ** ((midi - 69) / 12);
+  return 12 * (Number(m[3]) + 1) + SEMITONE[m[1]] + sharp(m[2]);
+}
+
+// 'A4' → 440, 'C4' → 261.63, 'F#3', 'Bb5'.
+export const noteFreq = name => midiFreq(noteMidi(name));
+
+// 'Am', 'F#', 'G7', 'Bdim' → semitones of its tones above C (the root first, may pass 12).
+const CHORD_TONES = { '': [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11], dim: [0, 3, 6], sus4: [0, 5, 7] };
+export function chordTones(name) {
+  const m = /^([A-G])([#b]?)(m7|maj7|m|7|dim|sus4)?$/.exec(name);
+  if (!m) throw new Error(`bad chord: ${name}`);
+  return CHORD_TONES[m[3] ?? ''].map(t => t + SEMITONE[m[1]] + sharp(m[2]));
 }
 
 const tokens = str => str.split(/\s+/).filter(t => t && t !== '|');
 
-// Melodic track → per-step array: { freq, steps } where a note starts, else null.
-// '-' extends the previous note, '.' is silence.
-export function parseTrack(str, steps) {
+// n-th tone of a chord counted upwards from the lowest root at or above `low` (a midi number).
+function chordTone(chord, n, low) {
+  const root = chord[0] + 12 * Math.ceil((low - chord[0]) / 12);
+  return root + chord[n % chord.length] - chord[0] + 12 * Math.floor(n / chord.length);
+}
+
+// Melodic track → per-step array: { freq, steps, accent?, from?, more? } where a note starts, else null.
+// Token syntax: see songs.js. `chords` (one per step) and `low` are needed for chord tokens only.
+export function parseTrack(str, steps, chords = null, low = 60) {
   const toks = tokens(str);
   if (toks.length !== steps) throw new Error(`expected ${steps} steps, got ${toks.length}`);
   const out = new Array(steps).fill(null);
-  let cur = null;
+  let cur = null, last = null;
   toks.forEach((t, i) => {
     if (t === '-') { if (cur) cur.steps++; return; }
-    cur = t === '.' ? null : (out[i] = { freq: noteFreq(t), steps: 1 });
+    if (t === '.') { cur = null; return; }
+    const [, slide, body, accent] = /^(~?)(.*?)(!?)$/.exec(t);
+    const relative = /^(\d|\*)$/.test(body);
+    if (relative && !chords) throw new Error(`${t}: the section has no chords`);
+    const midis = body === '*' ? chords[i].map((_, n) => chordTone(chords[i], n, low))
+      : [relative ? chordTone(chords[i], Number(body), low) : noteMidi(body)];
+    cur = out[i] = { freq: midiFreq(midis[0]), steps: 1 };
+    if (midis.length > 1) cur.more = midis.slice(1).map(midiFreq);
+    if (accent) cur.accent = true;
+    if (slide && last) cur.from = last.freq;
+    last = cur;
   });
   return out;
 }
 
-// Drum track → per-step 'k' | 's' | 'h' | null.
+// Drum track → per-step string of drum letters or null.
+const DRUMS = 'kshotcp';
 export function parseDrums(str, steps) {
   const toks = tokens(str);
   if (toks.length !== steps) throw new Error(`expected ${steps} drum steps, got ${toks.length}`);
   return toks.map(t => {
     if (t === '.') return null;
-    if (!'ksh'.includes(t) || t.length !== 1) throw new Error(`bad drum: ${t}`);
+    if ([...t].some(d => !DRUMS.includes(d))) throw new Error(`bad drum: ${t}`);
     return t;
   });
 }
 
+// A pattern shorter than its section is repeated to fill it.
+function fill(str, steps) {
+  const n = tokens(str).length;
+  return n && steps % n === 0 ? Array(steps / n).fill(str).join(' ') : str;
+}
+
+export const PARTS = ['lead', 'harm', 'chord', 'arp', 'bass'];
+
+// Default instruments (a song's `sound` overrides single values).
+//   wave: pulse12 | pulse25 | square | triangle | sine | sawtooth · vol
+//   attack, decay (s), sustain (0..1 of vol), release (s after the note's end)
+//   gap: s of silence kept before the next note · vibrato: cents, on notes held long enough
+//   pan: −1..1 · echo: 0..1 sent to the echo · low: lowest root for chord tokens
+const SOUND = {
+  lead: { wave: 'pulse25', vol: 0.1 },
+  harm: { wave: 'pulse12', vol: 0.05 },
+  chord: { wave: 'square', vol: 0.03 },
+  arp: { wave: 'square', vol: 0.045 },
+  bass: { wave: 'triangle', vol: 0.2, low: 'F2' },
+};
+const PLAIN = { attack: 0.006, decay: 0, sustain: 1, release: 0.016, gap: 0.02, vibrato: 0, pan: 0, echo: 0, low: 'C4' };
+
+// Song data → playable song: every part flattened to one array over all steps.
 export function parseSong(song) {
-  const steps = song.bars * 16;
+  const sound = Object.fromEntries(PARTS.map(p => [p, { ...PLAIN, ...SOUND[p], ...song.sound?.[p] }]));
+  const sections = song.sections ?? { A: song };
+  const order = song.sections ? tokens(song.order) : ['A'];
+  const parsed = Object.fromEntries(Object.entries(sections).map(([key, sec]) => {
+    const steps = sec.bars * 16, names = sec.chords ? tokens(sec.chords) : [];
+    if (steps % (names.length || 1)) throw new Error(`section ${key}: ${names.length} chords do not divide ${steps} steps`);
+    const tones = names.map(chordTones);
+    const chords = names.length ? Array.from({ length: steps }, (_, i) => tones[Math.floor(i * names.length / steps)]) : null;
+    const out = { steps, chords: chords ?? new Array(steps).fill(null), drums: parseDrums(fill(sec.drums ?? '.', steps), steps) };
+    for (const p of PARTS) out[p] = sec[p] ? parseTrack(fill(sec[p], steps), steps, chords, noteMidi(sound[p].low)) : new Array(steps).fill(null);
+    return [key, out];
+  }));
+  const join = part => order.flatMap(key => {
+    if (!parsed[key]) throw new Error(`unknown section: ${key}`);
+    return parsed[key][part];
+  });
+  const drums = join('drums');
   return {
-    name: song.name,
-    stepSec: 60 / song.bpm / 4,
-    steps,
-    lead: parseTrack(song.lead, steps),
-    bass: parseTrack(song.bass, steps),
-    arp: song.arp ? parseTrack(song.arp, steps) : null,
-    drums: parseDrums(song.drums, steps),
+    name: song.name, sound, drums,
+    stepSec: 60 / song.bpm / 4, swing: song.swing ?? 0, steps: drums.length,
+    loopStart: song.intro ? parsed[order[0]].steps : 0,    // the intro plays once
+    chords: join('chords'),
+    ...Object.fromEntries(PARTS.map(p => [p, join(p)])),
   };
 }
 
-const AHEAD = 0.12, TICK_MS = 25;
-const VOL = { lead: 0.1, bass: 0.2, arp: 0.045, drum: 0.16 };
+// Length of step i in seconds: swing makes the first half of every beat longer than the second.
+export const stepLength = (song, i) => song.stepSec * (i % 4 < 2 ? 1 + song.swing : 1 - song.swing);
 
-// Square wave with 25% duty as a PeriodicWave.
-function pulseWave(ctx, duty = 0.25, harmonics = 32) {
+const AHEAD = 0.12, TICK_MS = 25;
+const ACCENT = 1.35, DRUM_VOL = 0.16;
+const ECHO = { steps: 3, feedback: 0.32, cutoff: 2600, level: 0.5 };   // 3 steps = a dotted eighth
+const VIBRATO = { hz: 5.6, delay: 0.16, minSec: 0.3 };
+
+// Pulse wave with the given duty cycle as a PeriodicWave.
+function pulseWave(ctx, duty, harmonics = 32) {
   const re = new Float32Array(harmonics + 1), im = new Float32Array(harmonics + 1);
   for (let n = 1; n <= harmonics; n++) {
     const k = 2 / (n * Math.PI), a = n * Math.PI * duty;
@@ -73,7 +143,7 @@ export class Music {
     this.ctx = ctx;
     this.out = out;
     this.noise = noise;
-    this.pulse = pulseWave(ctx);
+    this.waves = { pulse12: pulseWave(ctx, 0.125), pulse25: pulseWave(ctx, 0.25) };
     this.songs = new Map();
     this.world = null;
     this.song = null;
@@ -90,14 +160,44 @@ export class Music {
     if (!def) return;
     if (!this.songs.has(world)) this.songs.set(world, parseSong(def));
     this.world = world;
-    this.song = this.songs.get(world);
-    this.bus = this.ctx.createGain();
-    this.bus.gain.value = 0;
-    this.bus.gain.setTargetAtTime(1, this.ctx.currentTime, 0.1);
-    this.bus.connect(this.duck);
-    this.step = 0;
-    this.next = this.ctx.currentTime + 0.05;
+    this.begin(this.songs.get(world));
     this.timer = setInterval(() => this.tick(), TICK_MS);
+  }
+
+  // Set up the buses of a parsed song and rewind to its first step.
+  begin(song) {
+    const { ctx } = this;
+    this.song = song;
+    this.bus = ctx.createGain();
+    this.bus.gain.value = 0;
+    this.bus.gain.setTargetAtTime(1, ctx.currentTime, 0.1);
+    this.bus.connect(this.duck);
+    const delay = ctx.createDelay(1), back = ctx.createGain(), soft = ctx.createBiquadFilter(), level = ctx.createGain();
+    delay.delayTime.value = Math.min(1, song.stepSec * ECHO.steps);
+    back.gain.value = ECHO.feedback;
+    soft.type = 'lowpass'; soft.frequency.value = ECHO.cutoff;
+    level.gain.value = ECHO.level;
+    delay.connect(soft); soft.connect(back).connect(delay); soft.connect(level).connect(this.bus);
+    this.parts = {};
+    this.nodes = [delay, back, soft, level];
+    for (const p of PARTS) {
+      const { pan, echo } = song.sound[p], input = this.parts[p] = ctx.createGain();
+      this.nodes.push(input);
+      if (pan && ctx.createStereoPanner) {
+        const panner = ctx.createStereoPanner();
+        panner.pan.value = pan;
+        input.connect(panner).connect(this.bus);
+        this.nodes.push(panner);
+      } else input.connect(this.bus);
+      if (echo) {
+        const send = ctx.createGain();
+        send.gain.value = echo;
+        input.connect(send).connect(delay);
+        this.nodes.push(send);
+      }
+    }
+    this.step = 0;
+    this.next = ctx.currentTime + 0.05;
   }
 
   stop() {
@@ -105,9 +205,9 @@ export class Music {
     this.timer = null;
     this.world = null;
     if (!this.bus) return;
-    const old = this.bus;
-    old.gain.setTargetAtTime(0, this.ctx.currentTime, 0.15);
-    setTimeout(() => old.disconnect(), 1500);
+    const old = [this.bus, ...this.nodes];
+    this.bus.gain.setTargetAtTime(0, this.ctx.currentTime, 0.15);
+    setTimeout(() => old.forEach(n => n.disconnect()), 1500);
     this.bus = null;
   }
 
@@ -118,68 +218,102 @@ export class Music {
   tick() {
     const now = this.ctx.currentTime;
     if (this.next < now) this.next = now + 0.02; // timer was throttled: skip, don't burst
-    while (this.next < now + AHEAD) {
+    this.scheduleUntil(now + AHEAD);
+  }
+
+  scheduleUntil(time) {
+    while (this.next < time) {
       this.schedule(this.step, this.next);
-      this.next += this.song.stepSec;
-      this.step = (this.step + 1) % this.song.steps;
+      this.next += stepLength(this.song, this.step);
+      if (++this.step === this.song.steps) this.step = this.song.loopStart;
     }
   }
 
   schedule(i, t) {
     const s = this.song;
-    if (s.lead[i]) this.note(s.lead[i], t, 'lead', 'pulse', s.stepSec);
-    if (s.bass[i]) this.note(s.bass[i], t, 'bass', 'triangle', s.stepSec);
-    if (s.arp?.[i]) this.note(s.arp[i], t, 'arp', 'square', s.stepSec);
-    if (s.drums[i]) this[s.drums[i]](t);
+    for (const p of PARTS) {
+      const n = s[p][i];
+      if (!n) continue;
+      let dur = 0;
+      for (let k = 0; k < n.steps; k++) dur += stepLength(s, i + k);
+      this.note(n, t, dur, p);
+    }
+    for (const d of s.drums[i] ?? '') this[d](t);
   }
 
-  note(n, t, part, wave, stepSec) {
-    const end = t + n.steps * stepSec;
-    const o = this.ctx.createOscillator();
-    if (wave === 'pulse') o.setPeriodicWave(this.pulse); else o.type = wave;
-    o.frequency.value = n.freq;
-    const g = this.ctx.createGain();
+  note(n, t, dur, part) {
+    const { ctx } = this, v = this.song.sound[part];
+    const vol = v.vol * (n.accent ? ACCENT : 1);
+    const end = Math.max(t + v.attack + 0.01, t + dur - v.gap), stop = end + v.release;
+    // attack → decay towards the sustain level (cut short by the note's end) → release
+    const peak = t + v.attack, settled = Math.min(end, peak + v.decay);
+    const level = v.decay ? vol * (1 - (1 - v.sustain) * (settled - peak) / v.decay) : vol * v.sustain;
+    const g = ctx.createGain();
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(VOL[part], t + 0.006);
-    g.gain.setValueAtTime(VOL[part], end - 0.025);
-    g.gain.linearRampToValueAtTime(0, end - 0.004);
-    o.connect(g).connect(this.bus);
-    o.start(t);
-    o.stop(end);
+    g.gain.linearRampToValueAtTime(v.decay ? vol : level, peak);
+    if (settled > peak) g.gain.linearRampToValueAtTime(level, settled);
+    g.gain.setValueAtTime(level, end);
+    g.gain.linearRampToValueAtTime(0, stop);
+    g.connect(this.parts[part]);
+
+    let shake = null;
+    if (v.vibrato && dur > VIBRATO.minSec) {
+      const lfo = ctx.createOscillator();
+      shake = ctx.createGain();
+      lfo.frequency.value = VIBRATO.hz;
+      shake.gain.setValueAtTime(0, t);
+      shake.gain.setValueAtTime(0, t + VIBRATO.delay);
+      shake.gain.linearRampToValueAtTime(v.vibrato, t + VIBRATO.delay + 0.2);
+      lfo.connect(shake);
+      lfo.start(t);
+      lfo.stop(stop);
+    }
+    for (const freq of [n.freq, ...(n.more ?? [])]) {
+      const o = ctx.createOscillator();
+      if (this.waves[v.wave]) o.setPeriodicWave(this.waves[v.wave]); else o.type = v.wave;
+      o.frequency.setValueAtTime(n.from ?? freq, t);
+      if (n.from) o.frequency.exponentialRampToValueAtTime(freq, t + Math.min(0.07, dur / 2));
+      shake?.connect(o.detune);
+      o.connect(g);
+      o.start(t);
+      o.stop(stop);
+    }
   }
 
   // Drums: amplitude decays exponentially to silence over `dur`.
   env(src, t, dur, vol) {
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(vol, t);
+    g.gain.setValueAtTime(vol * DRUM_VOL, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(g).connect(this.bus);
-    src.start(t);
-    src.stop(t + dur + 0.02);
   }
 
-  noiseSrc(t, filterType, freq, dur, vol) {
+  drop(t, from, to, sweep, dur, vol) {
+    const o = this.ctx.createOscillator();
+    o.frequency.setValueAtTime(from, t);
+    o.frequency.exponentialRampToValueAtTime(to, t + sweep);
+    this.env(o, t, dur, vol);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+
+  hiss(t, filterType, freq, dur, vol) {
     const s = this.ctx.createBufferSource();
     s.buffer = this.noise;
+    s.loop = true;
     const f = this.ctx.createBiquadFilter();
     f.type = filterType;
     f.frequency.value = freq;
-    s.connect(f);
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    f.connect(g).connect(this.bus);
-    s.start(t, Math.random() * 0.5, dur + 0.02);
+    this.env(s.connect(f), t, dur, vol);
+    s.start(t, Math.random() * 0.5);
+    s.stop(t + dur + 0.02);
   }
 
-  k(t) {
-    const o = this.ctx.createOscillator();
-    o.frequency.setValueAtTime(150, t);
-    o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
-    this.env(o, t, 0.2, VOL.drum * 1.8);
-  }
-
-  s(t) { this.noiseSrc(t, 'bandpass', 1800, 0.14, VOL.drum * 1.2); }
-
-  h(t) { this.noiseSrc(t, 'highpass', 7000, 0.04, VOL.drum * 0.6); }
+  k(t) { this.drop(t, 150, 45, 0.12, 0.2, 1.8); }
+  s(t) { this.hiss(t, 'bandpass', 1800, 0.14, 1.2); }
+  h(t) { this.hiss(t, 'highpass', 7000, 0.04, 0.6); }
+  o(t) { this.hiss(t, 'highpass', 6500, 0.2, 0.45); }
+  t(t) { this.drop(t, 210, 95, 0.16, 0.22, 1.1); }
+  c(t) { this.hiss(t, 'highpass', 4200, 0.9, 0.55); }
+  p(t) { for (const d of [0, 0.011, 0.024]) this.hiss(t + d, 'bandpass', 1300, d === 0.024 ? 0.13 : 0.02, 0.8); }
 }
