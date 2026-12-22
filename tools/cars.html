@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<!-- All cars, level and tilted, with each expression of the driver. Open through the dev server: /tools/cars.html -->
+<meta charset="utf-8">
+<title>Cars</title>
+<body style="margin:0;background:#1a1423"><canvas width="386" height="330" style="width:1544px;image-rendering:pixelated"></canvas>
+<script type="module">
+  import { drawBody, getSprites, onCar, wheelFrame } from '../src/render/sprites.js';
+  import { CAR_LIST } from '../src/cars/specs.js';
+
+  const g = document.querySelector('canvas').getContext('2d'), faces = ['calm', 'happy', 'scared'];
+  ['#6cb4e8', '#5ea86c', '#4c4468', '#e0a860'].forEach((color, i) => { g.fillStyle = color; g.fillRect(i * 97, 0, 97, 330); });
+  CAR_LIST.forEach((spec, i) => {
+    const sprites = getSprites(spec), left = 48 + (i % 2) * 194, top = 38 + Math.floor(i / 2) * 80;
+    for (const [x, y, angle, face] of [[left, top, 0, faces[i % 3]], [left + 97, top + 4, 0.42, faces[(i + 1) % 3]]]) {
+      drawBody(g, sprites, x, y, angle, { face });
+      for (const w of spec.wheels) {
+        const img = wheelFrame(sprites, 0.3), at = onCar(x, y, angle, w.x * 16, -w.y * 16 - 1);
+        g.drawImage(img, Math.round(at.x - img.width / 2), Math.round(at.y - img.height / 2));
+      }
+    }
+  });
+</script>

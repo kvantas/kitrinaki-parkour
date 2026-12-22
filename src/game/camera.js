@@ -1,8 +1,11 @@
 // Follows a body smoothly and looks ahead in the direction of travel.
 // Inside a 360° loop the view is held at the loop centre instead, so the
-// ground stays on screen at the top and the look-ahead does not flip with vx.
+// ground stays on screen at the top and the look-ahead does not flip with vx. A loop taller than
+// the screen cannot be held still: there the view moves with the car, as far as it has to.
 
 const LOOP_MARGIN = 2; // m before/after the loop where the hold starts/ends
+const REACH = 3.8;     // m the car may be above or below the held view before the view follows
+const EASE = { y: 4, loop: 10 };   // how fast the height follows (per s): in the open, in a loop
 
 // The loop whose x-range (plus margin) contains x, or null.
 export function loopAt(loops, x) {
@@ -33,7 +36,11 @@ export class Camera {
     this.lead += (targetLead - this.lead) * ease(2);
     this.x += (body.x + this.lead - this.x) * ease(6);
     const follow = body.y + 1.5;
-    const target = this.loop ? follow + (this.loop.y - follow) * this.hold : follow;
-    this.y += (Math.max(this.minY, target) - this.y) * ease(4);
+    let target = follow;
+    if (this.loop) {
+      const off = body.y - this.loop.y, held = this.loop.y + off - Math.max(-REACH, Math.min(REACH, off));
+      target += (held - follow) * this.hold;
+    }
+    this.y += (Math.max(this.minY, target) - this.y) * ease(EASE.y + (EASE.loop - EASE.y) * this.hold);
   }
 }

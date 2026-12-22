@@ -4,6 +4,7 @@
 import { groundAt } from '../game/terrain.js';
 import { paletteFor } from './palettes.js';
 import { COUNTER } from './hud.js';
+import { loopDepth } from './loops.js';
 import { Shake } from './shake.js';
 
 const MAX_PARTICLES = 400;
@@ -63,6 +64,7 @@ export class Fx {
     this.smoke = 0;
     this.wind = 0;
     this.driver = { face: 'calm', lean: 0, bob: 0, happy: 0 };   // read by the renderer
+    this.depth = null;    // lane of the car on a loop { depth, slant }, eased (see loops.js)
     this.later = [];      // [time, function]: effects that start with a delay
   }
 
@@ -71,6 +73,7 @@ export class Fx {
     this.shake.trauma = 0;
     this.flash = 0;
     this.later.length = 0;
+    this.depth = null;
     this.driver.happy = 0;
   }
 
@@ -147,6 +150,14 @@ export class Fx {
         this.add({ kind: 'ember', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: 3.5, drag: 1.6, life: rnd(0.7, 1.2), color: colors[k % 3] });
       }
     }]));
+  }
+
+  // Follows the car from lane to lane without jumps.
+  updateDepth(dt, run) {
+    const on = loopDepth(run);
+    if (!on) { this.depth = null; return; }
+    const last = this.depth?.depth ?? on.depth;
+    this.depth = { slant: on.slant, depth: last + (on.depth - last) * Math.min(1, dt * 14) };
   }
 
   // The driver leans against the acceleration, looks scared in a long fall and smiles after a trick.
@@ -233,7 +244,13 @@ export class Fx {
     this.flash = Math.max(0, this.flash - dt * 3);
     this.pal = paletteFor(run.trackDef);
     this.scraping = false;
+    this.updateDepth(dt, run);
+    const from = this.parts.length;
     if (run.state === 'playing') this.emit(dt, run);
+    if (this.depth?.depth) for (let i = from; i < this.parts.length; i++) {   // dust starts where the car is drawn
+      this.parts[i].x += this.depth.slant.x * this.depth.depth / 16;
+      this.parts[i].y -= this.depth.slant.y * this.depth.depth / 16;
+    }
     this.updateDriver(dt, run);
     while (this.later.length && this.later[0][0] <= this.t) this.later.shift()[1]();
 

@@ -4,7 +4,7 @@
 import { CAR_LIST } from '../cars/specs.js';
 import { UPGRADES, MAX_LEVEL, STAT_NAMES, carStats } from '../cars/upgrades.js';
 import { carUnlocked, owns, buyCar, selectCar, upgradeLevel, nextUpgradePrice, buyUpgrade, carSpecFor } from '../game/shop.js';
-import { drawDriver, getSprites, wheelFrame, makeCanvas } from '../render/sprites.js';
+import { drawBody, getSprites, wheelFrame, makeCanvas } from '../render/sprites.js';
 
 const PREVIEW = { w: 84, h: 39 }; // canvas pixels; 6 per em, so one pixel is one game pixel
 
@@ -58,14 +58,13 @@ export function after(root, save, { car: index }) {
   const car = CAR_LIST[index], s = getSprites(car);
   const wheel = wheelFrame(s, 0), r = wheel.width / 2;
   const half = s.carWidth / 2, [left, right] = [Math.min(...car.wheels.map(w => w.x * 16 - r), -half), Math.max(...car.wheels.map(w => w.x * 16 + r), half)];
-  const top = -s.carOrigin.y + 4, bottom = Math.max(...car.wheels.map(w => -w.y * 16 + r), s.car.height - s.carOrigin.y);
+  const top = -22, bottom = Math.max(...car.wheels.map(w => -w.y * 16 + r));
   const k = Math.max(1, Math.min(2, Math.floor(Math.min(PREVIEW.w / (right - left), PREVIEW.h / (bottom - top)))));
   const layer = makeCanvas(PREVIEW.w, PREVIEW.h), g = layer.getContext('2d');
   const cx = Math.round((PREVIEW.w - (right - left) * k) / 2 - left * k), cy = Math.round((PREVIEW.h - (bottom - top) * k) / 2 - top * k);
   g.imageSmoothingEnabled = false;
   g.setTransform(k, 0, 0, k, cx, cy);
-  g.drawImage(s.car, -s.carOrigin.x, -s.carOrigin.y);
-  drawDriver(g, s, owns(save, car.id) ? 'happy' : 'calm');
+  drawBody(g, s, 0, 0, 0, { face: owns(save, car.id) ? 'happy' : 'calm' });
   g.setTransform(1, 0, 0, 1, 0, 0);
   for (const w of car.wheels) g.drawImage(wheel, Math.round(cx + w.x * 16 * k - r * k), Math.round(cy - w.y * 16 * k - r * k), wheel.width * k, wheel.height * k);
   if (!carUnlocked(save, car.id)) {
