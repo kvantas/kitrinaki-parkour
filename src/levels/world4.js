@@ -1,5 +1,5 @@
 // World 4: City / construction site («Πόλη»). Format: see world1.js; objects: src/game/objects.js.
-import { jumpGate, withClimb, withDrop } from './gates.js';
+import { jumpGate, withExtras } from './gates.js';
 // Platforms the car must ride are wide (gap + 2 m) with a 2 m travel, so they are always reachable.
 // Pieces may carry a `tag`; xs() gives the track x where each tagged piece starts (terrain ignores it).
 
@@ -338,4 +338,10 @@ const CLIFFS = {
   '4-4': [3, 89],
   '4-6': [3, 94],
 };
-export const WORLD4 = RAW.map(l => (CLIMBS[l.id] ? withClimb(l, ...CLIMBS[l.id]) : CLIFFS[l.id] ? withDrop(l, ...CLIFFS[l.id]) : l));
+// Rope bridges (levels/gates.js withRope): level id → [x, length, targetTime].
+const ROPES = {
+  '4-3': [197, 32, 71],
+  '4-6': [759.5, 30, 98],
+  '4-7': [592.9, 38, 79],
+};
+export const WORLD4 = RAW.map(l => withExtras(l, { climbs: CLIMBS, cliffs: CLIFFS, ropes: ROPES }));

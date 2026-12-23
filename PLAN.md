@@ -130,6 +130,7 @@ Model column = who does the work (the main session reviews every step).
 | 13 | Release build | esbuild bundle into one standalone `dist/index.html` that opens with a double-click; final bug-bash; README in Greek | Haiku (build/README) + Opus (final review) | The file plays offline |
 | 17 | Graphics and music | Scenery per world (`src/render/scenes/`), built loops, steep end hills instead of walls, pixel HUD and icons, car details and driver, surface effects; full songs with sections, music that follows the driving | Opus, Sonnet for four sceneries | Each world is recognisable from one screenshot or ten seconds of music; all tests pass |
 | 18 | Loops and cars | Pseudo-3D loops (a ribbon with depth the car winds through, picture only: the physics stays flat), camera that follows the car in loops taller than the screen, seven redrawn cars with clean rotation | Opus | The car stays in view in every loop (`tests/loops.test.js`); cars match the backgrounds in detail |
+| 19 | Rope bridges | Swaying bridges of loose timbers (`src/game/ropebridge.js`: a chain of knots pushed by the wheels), a ramp at both ends, in 19 levels; ghosts of changed tracks are dropped | Opus | Every car gets over at any speed, jumps at both ends and is shaken on the way (`tests/ropebridge.test.js`) |
 
 ### Order and dependencies
 - 1 → 2 → 3 is the critical path (everything depends on the car feel).

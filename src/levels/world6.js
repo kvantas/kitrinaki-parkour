@@ -4,7 +4,7 @@
 // The levels are built with a small track builder that keeps the running x, so contraptions and
 // coins sit exactly where the pieces are.
 
-import { jumpGate, withClimb, withDrop } from './gates.js';
+import { jumpGate, withExtras } from './gates.js';
 
 function track() {
   const t = {
@@ -251,4 +251,11 @@ const CLIFFS = {
   '6-1': [3, 77],
   '6-4': [4, 106],
 };
-export const WORLD6 = RAW.map(l => (CLIMBS[l.id] ? withClimb(l, ...CLIMBS[l.id]) : CLIFFS[l.id] ? withDrop(l, ...CLIFFS[l.id]) : l));
+// Rope bridges (levels/gates.js withRope): level id → [x, length, targetTime].
+const ROPES = {
+  '6-3': [830.4, 30, 77],
+  '6-5': [604, 34, 97],
+  '6-6': [779.9, 36, 89],
+  '6-8': [1317.9, 40, 150],
+};
+export const WORLD6 = RAW.map(l => withExtras(l, { climbs: CLIMBS, cliffs: CLIFFS, ropes: ROPES }));

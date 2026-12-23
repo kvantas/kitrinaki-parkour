@@ -1,7 +1,7 @@
 // World 5: Moon («Φεγγάρι»). Low gravity (3.24 = 2 x the real moon), regolith, metal bases.
 // Same level format as world1.js; objects: src/game/objects.js.
 
-import { jumpGate } from './gates.js';
+import { jumpGate, withExtras } from './gates.js';
 
 // Small helper: collects pieces, remembers named x positions (for coins / objects / checkpoints).
 function track() {
@@ -304,4 +304,9 @@ function l8() {
   };
 }
 
-export const WORLD5 = [l1(), l2(), l3(), l4(), l5(), l6(), l7(), l8()];
+// Rope bridges (levels/gates.js withRope): level id → [x, length, targetTime].
+const ROPES = {
+  '5-3': [376, 44, 76],
+  '5-7': [344.5, 50, 108],
+};
+export const WORLD5 = [l1(), l2(), l3(), l4(), l5(), l6(), l7(), l8()].map(l => withExtras(l, { ropes: ROPES }));

@@ -98,6 +98,7 @@ export class Fx {
       else if (e.type === 'spring' || e.type === 'piston') this.spring(e);
       else if (e.type === 'hop') for (let i = 0; i < 6; i++) this.dustPuff(e.x, e.y - 0.6, (i % 2 ? 1 : -1) * rnd(1, 4), rnd(0, 0.4));
       else if (e.type === 'crumble') this.crumble(e);
+      else if (e.type === 'creak' && e.hard > 1.2) this.splinters(e);
     }
   }
 
@@ -183,6 +184,13 @@ export class Fx {
     for (let i = 0; i < 12; i++) this.dustPuff(e.x, e.y - 0.3, (i % 2 ? 1 : -1) * rnd(2, 7), rnd(0, 0.6));
     this.sparkle(e.x, e.y, 8, ['#ffd21f', '#ff6a50', '#ffffff'], 5);
     this.shake.add(0.15);
+  }
+
+  // Bits of wood shaken off a rope bridge by a heavy landing.
+  splinters(e) {
+    for (let i = 0; i < Math.min(5, 1 + e.hard); i++) {
+      this.add({ x: e.x + rnd(-0.6, 0.6), y: e.y - 0.1, vx: rnd(-1, 1), vy: rnd(-1.5, 0.5), g: 9, life: rnd(0.4, 0.9), size: Math.random() < 0.3 ? 2 : 1, color: pick(['#b07840', '#744a22', '#d8a06a']), layer: 0 });
+    }
   }
 
   crumble(e) {

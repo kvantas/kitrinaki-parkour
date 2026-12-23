@@ -18,7 +18,7 @@ export const MAX_GHOSTS = 60;
 
 export const defaultMinigames = () => ({
   longjump: { best: 0 },
-  ghosts: {}, // levelId → { time, car, up: { engine, … }, inputs: [[step, gas, brake], …] }
+  ghosts: {}, // levelId → { time, car, up: { engine, … }, inputs: [[step, gas, brake], …], track: its length (m) }
   coinrush: { bestCoins: 0, bestDistance: 0 },
   stunt: { best: 0 },
   daily: { lastDone: 0 }, // date seed (YYYYMMDD) of the last completed challenge
@@ -69,7 +69,7 @@ function normalizeGhost(g) {
   if (!isObj(g) || !(g.time > 0) || typeof g.car !== 'string' || !isObj(g.up) || !Array.isArray(g.inputs) || !g.inputs.every(isInput)) return null;
   const up = {};
   for (const [k, v] of Object.entries(g.up)) up[k] = int(v, 0, 5);
-  return { time: g.time, car: g.car, up, inputs: g.inputs.map(([s, a, b]) => [s, a, b]) };
+  return { time: g.time, car: g.car, up, inputs: g.inputs.map(([s, a, b]) => [s, a, b]), ...(g.track > 0 && { track: g.track }) };
 }
 
 function normalizeMinigames(raw) {

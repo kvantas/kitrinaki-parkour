@@ -15,7 +15,7 @@
 //     finishX?                  finish line, default = end of the ground − 12 m
 //   }
 
-import { jumpGate, withClimb, withDrop } from './gates.js';
+import { jumpGate, withExtras } from './gates.js';
 
 const GATE_1 = jumpGate(1);
 
@@ -524,4 +524,11 @@ const CLIMBS = {
 const CLIFFS = {
   '1-5': [1, 76],
 };
-export const WORLD1 = RAW.map(l => (CLIMBS[l.id] ? withClimb(l, ...CLIMBS[l.id]) : CLIFFS[l.id] ? withDrop(l, ...CLIFFS[l.id]) : l));
+// Rope bridges (levels/gates.js withRope): level id → [x, length, targetTime].
+const ROPES = {
+  '1-4': [84, 26, 67],
+  '1-6': [567.3, 30, 58],
+  '1-7': [74, 30, 105],
+  '1-8': [675.3, 36, 108],
+};
+export const WORLD1 = RAW.map(l => withExtras(l, { climbs: CLIMBS, cliffs: CLIFFS, ropes: ROPES }));

@@ -73,6 +73,7 @@ export const landingAdvice = cause => (cause === 'landing'
 const TIPS = {
   piston: 'Κόκκινο κουμπί: πέρνα από πάνω του αργά και θα σε πετάξει ψηλά!',
   drawbridge: 'Πάτα τον διακόπτη για να βγει η γέφυρα!',
+  rope: 'Κρεμαστή γέφυρα: κουνιέται και σε πετάει στις άκρες!',
   elevator: 'Ασανσέρ: σταμάτα πάνω του και περίμενε να ανέβει.',
 };
 export function contraptionTip(run) {

@@ -1,7 +1,7 @@
 // Developer test levels, one per mechanic. Reachable with ?level=t-ice etc., but not listed in the
 // menus (they are in LEVELS, not LEVEL_LIST). Format: see world1.js; objects: see game/objects.js.
 
-import { jumpGate, climbGate, dropGate } from './gates.js';
+import { jumpGate, climbGate, dropGate, ropePieces } from './gates.js';
 
 const base = { start: { x: 0, y: 0 }, killY: -20, checkpoints: [] };
 
@@ -120,6 +120,12 @@ export const TEST_LEVELS = [
       { type: 'bridge', x: 166, len: 18, delay: 0.3 },
     ],
     coins: [{ x: 46, h: 1.2 }, { x: 104, h: 1.2 }, { x: 175, h: 1.2 }],
+  },
+  {
+    ...base, id: 't-rope', name: 'Δοκιμή: κρεμαστές γέφυρες', targetTime: 30, killY: -25,
+    pieces: [{ type: 'flat', len: 60 }, ...ropePieces(24), { type: 'flat', len: 50 }, ...ropePieces(44), { type: 'flat', len: 70 }],
+    objects: [{ type: 'rope', x: 68, len: 24 }, { type: 'rope', x: 174, len: 44 }],
+    coins: [{ x: 72, h: 0.7 }, { x: 180, h: 0.7 }],
   },
   {
     ...base, id: 't-boost', name: 'Δοκιμή: ενίσχυση', targetTime: 18,

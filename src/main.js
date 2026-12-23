@@ -17,7 +17,7 @@ import { carSpecFor, upgradeLevels } from './game/shop.js';
 import { MINIGAME } from './minigames/index.js';
 import { dateSeed } from './minigames/daily.js';
 import { claimLogin, checkAchievements } from './game/meta.js';
-import { Recorder, offerGhost } from './minigames/ghost.js';
+import { Recorder, dropStaleGhosts, offerGhost } from './minigames/ghost.js';
 import { GameAudio } from './audio/audio.js';
 import { LEVELS, nextLevelId } from './levels/index.js';
 import { Menus, fmt } from './ui/menus.js';
@@ -39,6 +39,7 @@ const fx = new Fx(), hud = new Hud();
 
 // Save: loaded once, written at meaningful moments.
 const save = store.load();
+dropStaleGhosts(save);
 const persist = () => store.save(save);
 const audio = new GameAudio(save.settings, persist);
 const menus = new Menus($('menu'), save, act);

@@ -8,6 +8,8 @@
 //       plank on a pivot `height` above the ground at its middle; starts with the left end down
 //   { type: 'bridge',   x, len, planks = round(len / 1.5), delay = 0.35 }
 //       planks across a pit at the height of its left edge; each falls `delay` s after the car touches it
+//   { type: 'rope',     x, len, sag = 5 % of len }
+//       rope bridge of loose timbers across a pit: sways, sinks and tips under the wheels (ropebridge.js)
 //   { type: 'boost',    x, len = 4, accel = 12, maxSpeed = 28 }
 //       pushes the car forward (m/s²) while a wheel is on it, up to maxSpeed (m/s)
 //   { type: 'spring',   x, len = 2, speed = 12 }
@@ -31,6 +33,7 @@ import { Polygon } from '../physics/shapes.js';
 import { GROUND, CAR } from './layers.js';
 import { groundAt } from './terrain.js';
 import { surfaceOpts } from './surfaces.js';
+import { RopeBridge } from './ropebridge.js';
 
 const THICK = 0.4;        // slab / plank thickness (m)
 const SPRING_COOLDOWN = 1; // s
@@ -297,6 +300,7 @@ export function createObjects(world, terrain, defs = []) {
       case 'platform': return new Platform(world, d);
       case 'seesaw': return new Seesaw(world, terrain, d);
       case 'bridge': return new Bridge(world, terrain, d);
+      case 'rope': return new RopeBridge(world, terrain, d);
       case 'boost': return new Boost(d);
       case 'spring': return new Spring(d);
       case 'elevator': return new Elevator(world, terrain, d);

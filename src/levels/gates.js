@@ -148,28 +148,68 @@ export function dropGate(level) {
 
 const pieceLen = p => (p.type === 'loop' ? (p.len ?? 4) : p.len);
 
-// A level with a gate (climbGate / dropGate) inserted before its final straight: 60 m of flat to
-// stop on before the lift, then the gate's pieces. Everything past the insertion point (coins,
-// objects, checkpoints, finishX) moves on by the inserted length, so the end of the level is
-// unchanged. Adds the gate's coins (keeping ≤ 60) and sets `targetTime`.
-export function withGate(def, g, targetTime) {
-  const last = def.pieces.length - 1;
-  if (def.pieces[last].type !== 'flat') throw new Error(`${def.id}: withGate needs a final flat`);
-  const at = def.start.x + def.pieces.slice(0, last).reduce((s, p) => s + pieceLen(p), 0);
-  const runup = 60, x = at + runup, add = runup + g.len;
-  const move = v => (v > at ? Math.round((v + add) * 10) / 10 : v);
+const round1 = v => Math.round(v * 10) / 10;
+
+// A level with something inserted at x = at: a flat that contains `at` is split there. Everything past
+// it (coins, objects, checkpoints, finishX) moves on by the inserted length. `extra(x)` → { coins,
+// objects } of the insertion, x = where its pieces start; coins are added while the level has ≤ 60.
+function insertAt(def, at, pieces, extra, targetTime) {
+  const add = pieces.reduce((s, p) => s + p.len, 0), before = [], after = [];
+  let x = def.start.x;
+  for (const p of def.pieces) {
+    const end = x + pieceLen(p);
+    if (end <= at && !after.length) before.push(p);
+    else if (x >= at) after.push(p);
+    else if (p.type === 'flat') { before.push({ ...p, len: at - x }); after.push({ ...p, len: end - at }); }
+    else throw new Error(`${def.id}: x = ${at} is inside a ${p.type}, not a flat`);
+    x = end;
+  }
+  const move = v => (v > at ? round1(v + add) : v);
   const coins = (def.coins ?? []).map(c => (c.row ? { row: { ...c.row, x: move(c.row.x) } } : { ...c, x: move(c.x) }));
   const room = 60 - coins.reduce((n, c) => n + (c.row ? c.row.count : 1), 0); // levels keep ≤ 60 coins
-  coins.push(...g.coins(x).map(c => ({ ...c, x: Math.round(c.x * 10) / 10 })).slice(0, Math.max(0, room)));
-  const objects = (def.objects ?? []).map(o => ({ ...o, x: move(o.x), ...(o.button !== undefined ? { button: move(o.button) } : {}) }));
+  const own = extra(at);
+  coins.push(...own.coins.map(c => ({ ...c, x: round1(c.x) })).slice(0, Math.max(0, room)));
+  const objects = (def.objects ?? []).map(o => ({ ...o, x: move(o.x), ...(o.button !== undefined ? { button: move(o.button) } : {}), ...(o.watch !== undefined ? { watch: move(o.watch) } : {}) }));
   return {
-    ...def, targetTime,
-    pieces: [...def.pieces.slice(0, last), { type: 'flat', len: runup }, ...g.pieces, def.pieces[last]],
-    coins, objects: [...objects, ...g.objects(x)],
+    ...def, targetTime, pieces: [...before, ...pieces, ...after],
+    coins, objects: [...objects, ...own.objects],
     checkpoints: (def.checkpoints ?? []).map(move),
     ...(def.finishX !== undefined ? { finishX: move(def.finishX) } : {}),
   };
 }
 
+// A gate (climbGate / dropGate) before the level's final straight: 60 m of flat to stop on before the
+// lift, then the gate's pieces, so the end of the level is unchanged.
+export function withGate(def, g, targetTime) {
+  const last = def.pieces.length - 1, runup = 60;
+  if (def.pieces[last].type !== 'flat') throw new Error(`${def.id}: withGate needs a final flat`);
+  const at = def.start.x + def.pieces.slice(0, last).reduce((s, p) => s + pieceLen(p), 0);
+  return insertAt(def, at, [{ type: 'flat', len: runup }, ...g.pieces], x => ({ coins: g.coins(x + runup), objects: g.objects(x + runup) }), targetTime);
+}
+
 export const withClimb = (def, need, level, targetTime) => withGate(def, climbGate(need, level), targetTime);
 export const withDrop = (def, level, targetTime) => withGate(def, dropGate(level), targetTime);
+
+// ── Rope bridges ─────────────────────────────────────────────────────────────────────────────
+// A ramp up to a swaying bridge (game/ropebridge.js) and another at its far end: the car leaves the
+// ground at both. Weak gravity makes long jumps, so there the ramps are lower.
+export function ropePieces(len, gravity = 9.81) {
+  const rise = gravity < 5 ? 0.4 : 0.8;
+  return [{ type: 'kicker', len: 8, rise }, { type: 'gap', len }, { type: 'kicker', len: 6, rise }, { type: 'landing', len: 18, drop: 2 * rise }];
+}
+
+// A level with a rope bridge of `len` m on the flat at x = at (its ramp starts there).
+export const withRope = (def, at, len, targetTime) => insertAt(def, at, ropePieces(len, def.gravity), x => ({
+  objects: [{ type: 'rope', x: x + 8, len }],
+  coins: [{ x: x + 8 + len * 0.12, h: 0.7 }, { x: x + 8 + len * 0.88, h: 0.7 }, { x: x + 8 + len + 10, h: 1.8 }],
+}), targetTime);
+
+// Everything a world adds to its hand-made levels. Tables by level id: climbs [need, level, targetTime],
+// cliffs [level, targetTime], ropes [x, len, targetTime] (x on the track with its climb or cliff).
+export function withExtras(def, { climbs = {}, cliffs = {}, ropes = {} }) {
+  let out = def;
+  if (climbs[def.id]) out = withClimb(out, ...climbs[def.id]);
+  if (cliffs[def.id]) out = withDrop(out, ...cliffs[def.id]);
+  if (ropes[def.id]) out = withRope(out, ...ropes[def.id]);
+  return out;
+}

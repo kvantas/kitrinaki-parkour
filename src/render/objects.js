@@ -4,6 +4,7 @@
 
 import { groundAt } from '../game/terrain.js';
 import { makeCanvas } from './sprites.js';
+import { drawRopeBridge } from './ropebridge.js';
 
 const PX = 16;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -241,7 +242,7 @@ function drawGate(ctx, run, o, view) {
   ctx.drawImage(spr, sx - (spr.width >> 1), gy - 32);
 }
 
-export function drawObjects(ctx, run, view, alpha, t) {
+export function drawObjects(ctx, run, view, alpha, t, pal) {
   for (const o of run.objects) {
     switch (o.def.type) {
       case 'platform': {
@@ -251,6 +252,7 @@ export function drawObjects(ctx, run, view, alpha, t) {
       }
       case 'seesaw': drawSeesaw(ctx, run, o, view, alpha); break;
       case 'bridge': drawBridge(ctx, run, o, view, alpha); break;
+      case 'rope': drawRopeBridge(ctx, run, o, view, alpha, pal, t); break;
       case 'boost': drawBoost(ctx, run, o, view, t); break;
       case 'spring': drawSpring(ctx, run, o, view); break;
       case 'elevator': drawElevator(ctx, run, o, view, alpha); break;

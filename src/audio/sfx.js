@@ -49,6 +49,11 @@ export const SFX = {
     { kind: 'tone', type: 'sawtooth', freqs: [150], glide: 85, dur: 0.28, vol: 0.07 },
     { kind: 'noise', filter: 'highpass', from: 1500, to: 800, dur: 0.07, vol: 0.3, at: 0.18 },
   ],
+  creak: [   // a timber of a rope bridge
+    { kind: 'noise', filter: 'bandpass', from: 420, to: 260, q: 9, dur: 0.14, vol: 0.3 },
+    { kind: 'tone', type: 'triangle', freqs: [120], glide: 88, dur: 0.12, vol: 0.28 },
+    { kind: 'tone', type: 'sawtooth', freqs: [310], glide: 240, dur: 0.1, vol: 0.025 },
+  ],
   sizzle: [
     { kind: 'noise', filter: 'highpass', from: 2500, to: 7000, dur: 1.1, vol: 0.28, at: 0.1 },
     { kind: 'noise', filter: 'bandpass', from: 300, to: 120, q: 3, dur: 0.8, vol: 0.35 },

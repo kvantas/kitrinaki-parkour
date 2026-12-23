@@ -17,6 +17,7 @@ export class GameAudio {
     this.world = null;
     this.prevState = null;
     this.lastCrumble = -1;
+    this.lastCreak = -1;
     this.slowFor = 0;
     this.stingUntil = 0;
     this.onChange = () => {};   // called after mute/volume changes (UI hook)
@@ -95,6 +96,9 @@ export class GameAudio {
         const now = this.ctx.currentTime;
         if (now - this.lastCrumble > 0.15) s.play('crumble');
         this.lastCrumble = now;
+      } else if (e.type === 'creak') {     // one per timber: the harder the step, the louder and lower
+        const now = this.ctx.currentTime;
+        if (now - this.lastCreak > 0.07) { s.play('creak', Math.min(1, 0.35 + e.hard * 0.4), 1.25 - Math.min(0.5, e.hard * 0.2) + 0.1 * Math.sin(e.x * 3)); this.lastCreak = now; }
       } else if (['flag', 'trick', 'explode', 'finish', 'boost', 'spring', 'piston', 'lift', 'click', 'hop'].includes(e.type)) {
         s.play(e.type, 1, e.type === 'finish' ? semitones(this.music.key) : 1);
         if (e.type === 'finish') this.stingUntil = this.ctx.currentTime + STING;
