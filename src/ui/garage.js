@@ -45,8 +45,8 @@ export function html(save, { car: index, flash }) {
     : owns(save, car.id) ? `${carAction(save, car)}<div class="ups">${UPGRADES.map(u => upgradeRow(save, car, u, flash)).join('')}</div>`
     : carAction(save, car);
   return `<div class="panel menu" id="garage"><div class="gtop"><h2>${t('Γκαράζ')}</h2><span class="gcoins">● ${save.coins}</span></div>
-    <div class="gcols"><div class="gleft"><div class="gview">${btn('carPrev', '◀ Q', { cls: 'step', hint: t('Προηγούμενο') })}
-      <canvas id="preview" width="${PREVIEW.w}" height="${PREVIEW.h}"></canvas>${btn('carNext', 'E ▶', { cls: 'step', hint: t('Επόμενο') })}</div>${left}</div>
+    <div class="gcols"><div class="gleft"><div class="gview">${btn('carPrev', '◀ <i class="kbd">Q</i>', { cls: 'step', hint: t('Προηγούμενο') })}
+      <canvas id="preview" width="${PREVIEW.w}" height="${PREVIEW.h}"></canvas>${btn('carNext', '<i class="kbd">E</i> ▶', { cls: 'step', hint: t('Επόμενο') })}</div>${left}</div>
     <div class="gright">${right}</div></div>
     <div class="gfoot">${btn('closeGarage', t('Πίσω'))}<p class="hint">&nbsp;</p></div></div>`;
 }

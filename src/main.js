@@ -241,7 +241,10 @@ function act(name, arg) {
     case 'loginDone': return enterMenu('title');
     case 'worlds': case 'trophies': return enterMenu(name);
     case 'codes': return enterMenu('codes', { code: '' });
-    case 'digit': return menus.data.code.length < 4 && menus.refresh({ code: menus.data.code + arg, msg: '' });
+    case 'digit': {
+      const code = (menus.data.code + arg).slice(0, 4);
+      return menus.refresh({ code, msg: '' }, code.length === 4 && 'codeOk'); // Enter now confirms
+    }
     case 'codeDel': return menus.refresh({ code: menus.data.code.slice(0, -1), msg: '' });
     case 'codeOk': {
       const res = enterCode(save, menus.data.code);

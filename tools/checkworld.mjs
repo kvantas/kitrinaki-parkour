@@ -6,7 +6,7 @@
 import { Run, STEP } from '../src/game/run.js';
 import { CARS } from '../src/cars/specs.js';
 import { applyUpgrades } from '../src/cars/upgrades.js';
-import { surfaceAt } from '../src/game/terrain.js';
+import { surfaceAt, groundAt } from '../src/game/terrain.js';
 import { LEVEL_LIST } from '../src/levels/index.js';
 import { worldOf } from '../src/game/progress.js';
 import { playLevel } from './cars.mjs';
@@ -51,7 +51,11 @@ export function levelProblems(lvl) {
     if (!(h >= 0.3 && h <= 8)) out.push(`coin at x=${c.x.toFixed(1)} is ${h.toFixed(2)} m above the ground`);
   }
   if (run.finishX < run.terrain.startX + 100) out.push('finish too close to the start');
-  for (const x of lvl.checkpoints ?? []) if (!(x > run.terrain.startX + 10 && x < run.finishX)) out.push(`checkpoint ${x} outside the track`);
+  for (const x of lvl.checkpoints ?? []) {
+    if (!(x > run.terrain.startX + 10 && x < run.finishX)) out.push(`checkpoint ${x} outside the track`);
+    // The car restarts here: no ground (a pit, even with a platform in it) puts it at −Infinity and hangs the game.
+    if (!Number.isFinite(groundAt(run.terrain, x).y)) out.push(`checkpoint ${x} over a pit`);
+  }
   if (!lvl.targetTime) out.push('no targetTime');
   return out;
 }

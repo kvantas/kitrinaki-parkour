@@ -120,7 +120,7 @@ const lv3 = () => {
   t.lava(2.4, 10, { hi: 4.4 }).flat(14);
   t.obj({ type: 'spring', speed: 11, x: t.x }).add({ type: 'gap', len: 8, rise: 3 }).coin(-4, 6).flat(26);
   t.lift(7, 7).coin(-3, 5).flat(24);
-  t.cp(-10);
+  t.cp(-53); // before the lift: past the boost pad there is no run-up left for the pool
   t.lava(1.8, 26, { hi: 5, boost: 18 }).flat(24);
   t.add({ type: 'steps', len: 24, rise: -3.6, count: 14 }).flat(20);
   t.add({ type: 'bumps', len: 30, height: 0.35, count: 8 }).flat(30);
@@ -216,7 +216,7 @@ const lv8 = () => {
   t.lava(2.2, 12, { hi: 4.2 }).flat(10);
   t.lava(2.4, 14, { hi: 4.4 }).flat(10);
   t.lava(2.6, 16, { depth: 2, hi: 4.8 }).flat(14);
-  t.lift(6).coin(-3, 5.5).flat(14).cp();
+  t.lift(6).cp(-16).coin(-3, 5.5).flat(14);
   t.draw(22, { back: 30, time: 2, open: 4.5 }).row(-10, 20, 4, 1.2).flat(12);
   t.piston(4).coin(-3, 5.5).flat(18);
   t.obj({ type: 'bridge', len: 22, delay: 0.4, x: t.x }).add({ type: 'gap', len: 22 }).row(-22, 22, 4, 1.2).flat(10);
@@ -229,7 +229,7 @@ const lv8 = () => {
   t.draw(18, { back: 30, time: 1.6, open: 3.8 }).row(-8, 16, 3, 1.2).flat(12);
   t.piston(3).coin(-3, 4.5).flat(18);
   t.add({ type: 'steps', len: 30, rise: 4.5, count: 20 }).flat(14);
-  t.gate(3).flat(16).cp(-8);
+  t.gate(3).flat(16).cp(-22);
   t.add({ type: 'loop', radius: 5 }).flat(20);
   t.lava(2.6, 18, { depth: 2.5, hi: 5 }).flat(20);
   t.obj({ type: 'boost', len: 22, accel: 18, maxSpeed: 38, x: t.x });

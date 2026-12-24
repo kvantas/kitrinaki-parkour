@@ -163,7 +163,7 @@ export const SCREENS = {
   results: {
     back: 'levels', keys: { KeyR: 'again', KeyN: 'next' },
     html: ({ save }, { r, rec, hasNext, total, nextId }) => `<div class="panel menu" id="finished"><h1>${t('Τερματισμός!')}</h1>
-      <div id="stars">${[0, 1, 2].map(i => `<span class="${i < r.stars ? 'on' : 'off'}" style="animation-delay:${0.3 + i * 0.4}s">★</span>`).join('')}</div>
+      <div id="stars">${[0, 1, 2].map(i => `<span class="${i < r.stars ? 'on' : 'off'}" style="animation-delay:${0.3 + i * 0.4}s">${i < r.stars ? '★' : '☆'}</span>`).join('')}</div>
       <p id="results">${t`Χρόνος ${fmt(r.time)} (στόχος ${fmt(r.targetTime)})`}${rec.newBestTime ? ` <em>${t('Νέο ρεκόρ!')}</em>` : ''}<br>
         ${t`Νομίσματα ${r.collected}/${r.total} · Μπόνους +${r.bonus}`}<br>
         ${t`Κέρδισες ${`<em>● ${rec.earned}</em>`} · Σύνολο ● ${total}`}</p>
@@ -177,7 +177,7 @@ export const SCREENS = {
     // The first button is the one Enter presses: go on from the last flag if one was reached.
     back: 'levels', keys: { KeyR: 'checkpoint', KeyC: 'checkpoint' },
     html: (_, { hasFlag, advice }) => `<div class="panel menu" id="lost"><h1>${t('Έχασες!')}</h1>${advice ? `<p class="tip">${advice.text}</p>` : ''}<div class="row">
-      ${hasFlag ? btn('checkpoint', `${t('Από τη σημαία')} <small>(Enter)</small>`) + btn('again', t('Από την αρχή')) : btn('again', `${t('Ξανά')} <small>(Enter)</small>`)}${advice?.garage ? btn('garage', t('Γκαράζ')) : btn('levels', t('Πίστες'))}</div></div>`,
+      ${hasFlag ? btn('checkpoint', `${t('Από τη σημαία')} <small class="kbd">(Enter)</small>`) + btn('again', t('Από την αρχή')) : btn('again', `${t('Ξανά')} <small class="kbd">(Enter)</small>`)}${advice?.garage ? btn('garage', t('Γκαράζ')) : btn('levels', t('Πίστες'))}</div></div>`,
   },
 
   settings: {
@@ -191,10 +191,10 @@ export const SCREENS = {
         ? `<span class="ask">${t('Σίγουρα;')}</span> ${btn('wipe', t('Ναι, διαγραφή'))}${btn('wipeNo', t('Όχι'))}`
         : btn('wipeAsk', t('Διαγραφή προόδου'));
       return `<div class="panel menu"><h2>${t('Ρυθμίσεις')}</h2>${rows}
-        <div class="setting"><span>${t('Σίγαση')}</span>${btn('mute', t(s.muted ? 'Ναι' : 'Όχι'))}</div>
+        <div class="pair"><div class="setting"><span>${t('Σίγαση')}</span>${btn('mute', t(s.muted ? 'Ναι' : 'Όχι'))}</div>
         <div class="setting"><span>${t('Γλώσσα')}${language() === 'en' ? '' : ' / Language'}</span>${btn('lang', LANGUAGES[language()])}</div>
-        ${fullscreen.supported() ? `<div class="setting"><span>${t('Πλήρης οθόνη')}</span>${btn('fullscreen', t(fullscreen.active() ? 'Ναι' : 'Όχι'))}</div>` : ''}
-        <div class="row">${danger}</div><div class="row">${btn('closeSettings', t('Πίσω'))}</div></div>`;
+        ${fullscreen.supported() ? `<div class="setting"><span>${t('Πλήρης οθόνη')}</span>${btn('fullscreen', t(fullscreen.active() ? 'Ναι' : 'Όχι'))}</div>` : ''}</div>
+        <div class="pair"><div class="row">${danger}</div><div class="row">${btn('closeSettings', t('Πίσω'))}</div></div></div>`;
     },
   },
 };
@@ -286,7 +286,7 @@ export class Menus {
     if (screen.keys?.[code]) {
       const [act, arg] = [].concat(screen.keys[code], '');
       const b = this.root.querySelector(`[data-act="${act}"]`);
-      if (!b?.disabled) this.onAction(act, arg);
+      if (!b?.disabled) this.onAction(act, arg);   // also without its button: R on the lost panel when there is no flag
     } else if (ARROWS[code]) this.move(...ARROWS[code]);
     else if (code === 'Enter' || code === 'Space') { this.focused()?.click(); }
     else if (code === 'Escape' && screen.back) this.onAction(screen.back, '');

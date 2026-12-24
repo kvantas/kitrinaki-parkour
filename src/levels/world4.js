@@ -284,7 +284,7 @@ const RAW = [
       ...over(a6.j3, 12, 16, 3), { x: a6.j3 + 18, h: 7 },
       row(a6.h3, 50, 6, 1.2),
     ],
-    checkpoints: [a6.j2 - 20],
+    checkpoints: [a6.g2 - 10],
   },
   {
     id: '4-7', name: 'Νυχτερινή βάρδια',
@@ -322,7 +322,7 @@ const RAW = [
       { x: a8.d2 + 9, h: 1.2 },
       ...over(a8.j3, 12, 16, 3), { x: a8.j3 + 18, h: 7.5 },
     ],
-    checkpoints: [a8.g4 - 20, a8.j2 - 20],
+    checkpoints: [a8.g4 - 20, a8.j2 - 52],
   },
 ];
 
