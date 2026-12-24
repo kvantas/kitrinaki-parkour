@@ -84,7 +84,7 @@ function l2() {
       { row: { x: m.k3 + 14, len: 30, count: 4, h: 4 } },
       { row: { x: m.k4 + 14, len: 40, count: 5, h: 7 } },
     ],
-    checkpoints: [m.k2 - 15],
+    checkpoints: [m.k2 - 45],
   };
 }
 
@@ -224,7 +224,7 @@ function l6() {
       { x: m.p5 + 8, h: 4 }, { x: m.p6 + 15, h: 6 },
       { row: { x: m.p6 + 50, len: 50, count: 4, h: 1 } },
     ],
-    checkpoints: [m.b1 - 20, m.b2 - 20],
+    checkpoints: [m.b1 - 20, m.b2 - 49],
   };
 }
 
@@ -253,7 +253,7 @@ function l7() {
       { row: { x: m.j6 + 20, len: 60, count: 5, h: 7.8 } },
       { row: { x: m.j7 + 20, len: 120, count: 8, h: 7.8 } },
     ],
-    checkpoints: [m.j4 - 25],
+    checkpoints: [m.j4 - 43],
   };
 }
 
@@ -300,7 +300,7 @@ function l8() {
       { row: { x: m.g + 150, len: 50, count: 4, h: 6 } },
       { row: { x: m.j2 + 20, len: 120, count: 8, h: 7.8 } },
     ],
-    checkpoints: [m.l1 - 20, m.st + 5, m.l3 - 25],
+    checkpoints: [m.l1 - 20, m.st + 5, m.p2 - 12],
   };
 }
 

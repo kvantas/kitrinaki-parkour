@@ -157,6 +157,7 @@ body {
   font-weight: bold;
   text-shadow: 2px 2px 0 #000;
 }
+#stage[data-mode="paused"] #wallet { top: 3.6em; } /* under the speed bar, which stays on screen */
 
 .menu { padding: 0.8em 1.4em; }
 .menu h1 { font-size: 1.8em; }
@@ -242,6 +243,7 @@ body {
 .up-row.bad { animation: shake 0.3s; }
 @keyframes shake { 25% { transform: translateX(-0.3em); } 75% { transform: translateX(0.3em); } }
 #garage button.poor { opacity: 0.6; }
+.kbd { font-style: normal; }
 .desc { margin: 0.2em 0; font-size: 0.75em; line-height: 1.25; }
 .note { margin: 0.3em 0 0; font-size: 0.8em; color: #ff9a8a; }
 .gfoot { display: flex; align-items: center; gap: 0.8em; margin-top: 0.4em; }
@@ -333,7 +335,7 @@ body {
 
 #tip {
   position: absolute;
-  top: 2.2em;
+  top: 4.3em; /* under the coin counter and the speed bar, which the canvas draws in its top 21 rows */
   left: 50%;
   transform: translateX(-50%);
   max-width: 90%;
@@ -386,7 +388,7 @@ body.portrait.touch #rotate { display: flex; }
 
 /* Level code: line on the results panel and the code screen with its keypad */
 #finished .code { margin: 0.2em 0; font-size: 0.9em; }
-#finished .code b { letter-spacing: 0.15em; color: #b8470f; }
+#finished .code b { letter-spacing: 0.15em; color: #ffd21f; }
 #codes { padding: 0.4em 0.8em; }
 #codes h2 { margin: 0 0 0.3em; font-size: 1.1em; }
 .ccols { display: flex; gap: 1em; align-items: flex-start; }
@@ -400,3 +402,56 @@ body.portrait.touch #rotate { display: flex; }
 .known { display: grid; grid-template-columns: repeat(2, auto); gap: 0.1em 0.8em; max-height: 11em; font-size: 0.75em; text-align: left; }
 .known b { color: #ffd21f; margin-right: 0.3em; }
 #codes .sub { margin: 0.2em 0; font-size: 0.85em; }
+
+/* ---- Touch screens: menus for fingers. The base size grows by 1.4, so a panel has 45 × 25 em to fill, and
+   every button is at least 2.8 em high (39 px on a phone 360 px high). Keyboard hints go. ---- */
+#stage.touch #menu { font-size: 1.4em; }
+.touch :is(.kbd, #help, #tools) { display: none; }
+#stage.touch[data-mode="paused"] #wallet { top: 2.6em; }
+.touch .menu { padding: 0.5em 0.9em; }
+.touch .menu button { min-height: 2.8em; font-size: 1em; }
+.touch .menu .logo { font-size: 2.4em; }
+.touch .menu h2 { margin-bottom: 0.3em; font-size: 1.2em; }
+.touch #title .row { grid-template-columns: 11em 11em; }
+.touch .col { display: grid; grid-template-columns: 11em 11em; }
+.touch .col button:first-child { grid-column: span 2; }
+.touch :is(#title, .col, #lost, #finished, #login) button { min-height: 3.4em; }
+.touch .cards { grid-template-columns: repeat(3, 10em); }
+.touch .lvls { grid-template-columns: repeat(auto-fill, 8.5em); max-width: 37em; }
+.touch .minis { grid-template-columns: repeat(2, 18em); }
+.touch .menu button.lvl { min-height: 6.4em; justify-content: center; }
+.touch .hint { margin-top: 0.3em; }
+.touch .scroll { max-height: 14em; }
+
+.touch .pair { display: flex; justify-content: center; align-items: center; gap: 2em; }
+.touch .setting { margin: 0.3em 0; }
+.touch .menu button.step { min-width: 3.2em; }
+.touch .bar i { width: 1em; height: 1.4em; }
+
+.touch #garage button { font-size: 0.9em; min-height: 3em; }
+.touch .gleft { width: 20em; }
+.touch .gright { width: 21em; }
+.touch .gview { margin-bottom: 0.4em; padding: 0 3em; }
+.touch #garage button.step { top: 0; height: 100%; margin: 0; width: 2.9em; min-width: 0; font-size: 0.9em; }
+.touch #garage button.step[data-act="carPrev"] { left: 0; }
+.touch #garage button.step[data-act="carNext"] { right: 0; }
+.touch :is(.stat, .desc) { font-size: 0.85em; }
+.touch .up-row { margin: 0.25em 0; font-size: 1em; }
+.touch .up-row button { min-width: 6em; }
+
+.touch .records { width: 15em; font-size: 0.85em; line-height: 1.4; }
+.touch #trophies .achs { grid-template-columns: repeat(2, 12.5em); max-height: 16.5em; }
+.touch #trophies button { font-size: 0.9em; }
+.touch #trophies button.ach { font-size: 0.85em; }
+
+.touch .keypad { grid-template-columns: repeat(3, 4.4em); }
+.touch .keypad button.key { font-size: 1em; }
+.touch .known { max-height: 15em; font-size: 0.9em; }
+.touch #codes p.tip { max-width: 17em; margin: 0.2em auto; font-size: 0.85em; }
+
+.touch .day { font-size: 0.95em; }
+.touch .day small { font-size: 0.85em; }
+.touch #title .tip { font-size: 0.9em; }
+.touch #toasts div { font-size: 1.2em; }
+.touch #tip { top: 3.2em; font-size: 1.2em; }
+.touch #pause { top: 2.9em; right: 0.5em; min-width: 2.9em; min-height: 2.9em; font-size: 1.4em; }

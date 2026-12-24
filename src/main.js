@@ -189,7 +189,7 @@ function finishRun() {
   if (r.finished && recorder) offerGhost(save, levelId, recorder, r.time, carUsed);
   awards();
   persist();
-  if (!r.finished) return setMode('lost', { hasCheckpoint: !!run.checkpoint, advice: gateAdvice(gateFail, save, carUsed) ?? landingAdvice(run.car.cause) });
+  if (!r.finished) return setMode('lost', { checkpoint: run.checkpoint, advice: gateAdvice(gateFail, save, carUsed) ?? landingAdvice(run.car.cause) });
   const next = nextLevelId(levelId);
   setMode('results', { r, rec, total: save.coins, hasNext: !!next && isUnlocked(save, next), nextId: next });
 }
@@ -221,7 +221,10 @@ function act(name, arg) {
     case 'loginDone': return enterMenu('title');
     case 'worlds': case 'trophies': return enterMenu(name);
     case 'codes': return enterMenu('codes', { code: '' });
-    case 'digit': return menus.data.code.length < 4 && menus.refresh({ code: menus.data.code + arg, msg: '' });
+    case 'digit': {
+      const code = (menus.data.code + arg).slice(0, 4);
+      return menus.refresh({ code, msg: '' }, code.length === 4 && 'codeOk'); // Enter now confirms
+    }
     case 'codeDel': return menus.refresh({ code: menus.data.code.slice(0, -1), msg: '' });
     case 'codeOk': {
       const res = enterCode(save, menus.data.code);
@@ -236,7 +239,7 @@ function act(name, arg) {
     case 'level': return startLevel(arg);
     case 'again': return startLevel(levelId);
     case 'next': return startLevel(nextLevelId(levelId));
-    case 'checkpoint': return startLevel(levelId, run.checkpoint);
+    case 'checkpoint': return startLevel(levelId, menus.data.checkpoint); // not run's: the garage starts another run
     case 'resume': return setMode('play');
     case 'garage': garageFrom = { mode, data: menus.data }; return setMode('garage', { car: Math.max(0, CAR_LIST.findIndex(c => c.id === save.cars.selected)) });
     case 'closeGarage': return enterMenu(garageFrom.mode, garageFrom.data);

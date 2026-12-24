@@ -35,7 +35,7 @@ const WALLET = new Set(['title', 'worlds', 'levels', 'paused', 'settings', 'mini
 const DIGIT_KEYS = Object.fromEntries([...'0123456789'].flatMap(d => [[`Digit${d}`, ['digit', d]], [`Numpad${d}`, ['digit', d]]]));
 
 // name → { back: action for Esc, keys: hotkeys, html(ctx, data), first: id to focus at first }
-const SCREENS = {
+export const SCREENS = {
   title: {
     html: ({ save }) => `<div class="panel menu" id="title"><h1 class="logo">Κιτρινάκι</h1><p class="sub">Parkour με αμαξάκι</p>
       <div class="row">${btn('worlds', 'Παίξε', { cls: 'wide' })}${btn('garage', 'Γκαράζ')}${btn('minis', 'Μίνι παιχνίδια')}${btn('trophies', 'Τρόπαια')}${btn('settings', 'Ρυθμίσεις')}</div>
@@ -162,7 +162,7 @@ const SCREENS = {
   results: {
     back: 'levels', keys: { KeyR: 'again', KeyN: 'next' },
     html: ({ save }, { r, rec, hasNext, total, nextId }) => `<div class="panel menu" id="finished"><h1>Τερματισμός!</h1>
-      <div id="stars">${[0, 1, 2].map(i => `<span class="${i < r.stars ? 'on' : 'off'}" style="animation-delay:${0.3 + i * 0.4}s">★</span>`).join('')}</div>
+      <div id="stars">${[0, 1, 2].map(i => `<span class="${i < r.stars ? 'on' : 'off'}" style="animation-delay:${0.3 + i * 0.4}s">${i < r.stars ? '★' : '☆'}</span>`).join('')}</div>
       <p id="results">Χρόνος ${fmt(r.time)} (στόχος ${fmt(r.targetTime)})${rec.newBestTime ? ' <em>Νέο ρεκόρ!</em>' : ''}<br>
         Νομίσματα ${r.collected}/${r.total} · Μπόνους +${r.bonus}<br>
         Κέρδισες <em>● ${rec.earned}</em> · Σύνολο ● ${total}</p>
@@ -173,9 +173,9 @@ const SCREENS = {
   },
 
   lost: {
-    back: 'levels', keys: { KeyC: 'checkpoint' },
-    html: (_, { hasCheckpoint, advice }) => `<div class="panel menu" id="lost"><h1>Έχασες!</h1>${advice ? `<p class="tip">${advice.text}</p>` : ''}<div class="row">
-      ${btn('again', 'Ξανά <small>(Enter)</small>')}${hasCheckpoint ? btn('checkpoint', 'Από τη σημαία <small>(C)</small>') : ''}${advice?.garage ? btn('garage', 'Γκαράζ') : btn('levels', 'Πίστες')}</div></div>`,
+    back: 'levels', keys: { KeyR: 'again', KeyC: 'checkpoint' },
+    html: (_, { checkpoint, advice }) => `<div class="panel menu" id="lost"><h1>Έχασες!</h1>${advice ? `<p class="tip">${advice.text}</p>` : ''}<div class="row">
+      ${btn('again', 'Ξανά <small class="kbd">(Enter)</small>')}${checkpoint ? btn('checkpoint', 'Από τη σημαία <small class="kbd">(C)</small>') : ''}${advice?.garage ? btn('garage', 'Γκαράζ') : btn('levels', 'Πίστες')}</div></div>`,
   },
 
   settings: {
@@ -189,9 +189,9 @@ const SCREENS = {
         ? `<span class="ask">Σίγουρα;</span> ${btn('wipe', 'Ναι, διαγραφή')}${btn('wipeNo', 'Όχι')}`
         : btn('wipeAsk', 'Διαγραφή προόδου');
       return `<div class="panel menu"><h2>Ρυθμίσεις</h2>${rows}
-        <div class="setting"><span>Σίγαση</span>${btn('mute', s.muted ? 'Ναι' : 'Όχι')}</div>
-        ${fullscreen.supported() ? `<div class="setting"><span>Πλήρης οθόνη</span>${btn('fullscreen', fullscreen.active() ? 'Ναι' : 'Όχι')}</div>` : ''}
-        <div class="row">${danger}</div><div class="row">${btn('closeSettings', 'Πίσω')}</div></div>`;
+        <div class="pair"><div class="setting"><span>Σίγαση</span>${btn('mute', s.muted ? 'Ναι' : 'Όχι')}</div>
+        ${fullscreen.supported() ? `<div class="setting"><span>Πλήρης οθόνη</span>${btn('fullscreen', fullscreen.active() ? 'Ναι' : 'Όχι')}</div>` : ''}</div>
+        <div class="pair"><div class="row">${danger}</div><div class="row">${btn('closeSettings', 'Πίσω')}</div></div></div>`;
     },
   },
 };
@@ -283,7 +283,7 @@ export class Menus {
     if (screen.keys?.[code]) {
       const [act, arg] = [].concat(screen.keys[code], '');
       const b = this.root.querySelector(`[data-act="${act}"]`);
-      if (!b?.disabled) this.onAction(act, arg);
+      if (b && !b.disabled) this.onAction(act, arg);
     } else if (ARROWS[code]) this.move(...ARROWS[code]);
     else if (code === 'Enter' || code === 'Space') { this.focused()?.click(); }
     else if (code === 'Escape' && screen.back) this.onAction(screen.back, '');

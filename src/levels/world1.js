@@ -10,7 +10,8 @@
 //     coins: [ { x, h } | { row: { x, len, count, h } } ],
 //                               x = absolute track x, h = metres above the ground there
 //                               (over a pit: above the higher edge). 0.3 ≤ h ≤ 8.
-//     checkpoints: [ x, ... ],  flags; losing afterwards restarts from the last one
+//     checkpoints: [ x, ... ],  flags; losing afterwards restarts from the last one, from a standstill,
+//                               so leave room to gather speed (tests/flags.test.js drives from each)
 //     targetTime,               seconds for the third star
 //     finishX?                  finish line, default = end of the ground − 12 m
 //   }

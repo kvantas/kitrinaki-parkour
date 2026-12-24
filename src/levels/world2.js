@@ -99,7 +99,7 @@ const RAW = [
       ...arcCoins(m.k3, 8, 34, 4),
       { row: { x: m.end - 90, len: 40, count: 5, h: 1.2 } },
     ],
-    checkpoints: [m.r2 - 10],
+    checkpoints: [m.r2 - 30],
   })),
 
   // 2-2: dunes, a drawbridge and a launch button before the big jumps.
