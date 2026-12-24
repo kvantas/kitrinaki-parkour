@@ -18,7 +18,7 @@ export const MAX_GHOSTS = 60;
 
 export const defaultMinigames = () => ({
   longjump: { best: 0 },
-  ghosts: {}, // levelId → { time, car, up: { engine, … }, inputs: [[step, gas, brake], …], track: its length (m) }
+  ghosts: {}, // levelId → { time, car, up: { engine, … }, inputs: [[step, gas, brake], …], track: its mark, see ghost.js }
   coinrush: { bestCoins: 0, bestDistance: 0 },
   stunt: { best: 0 },
   daily: { lastDone: 0 }, // date seed (YYYYMMDD) of the last completed challenge

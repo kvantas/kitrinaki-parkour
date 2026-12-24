@@ -7,27 +7,27 @@ import { CARS, CAR_LIST } from '../src/cars/specs.js';
 import { applyUpgrades } from '../src/cars/upgrades.js';
 import { ropePieces } from '../src/levels/gates.js';
 import { LEVELS, LEVEL_LIST } from '../src/levels/index.js';
-import { dropStaleGhosts, trackLength } from '../src/minigames/ghost.js';
+import { dropStaleGhosts, trackMark } from '../src/minigames/ghost.js';
 
 const START = 68, LEN = 32, END = START + LEN;   // m: where the deck hangs
 const level = (gravity = 9.81) => ({ id: 't', gravity, start: { x: 0, y: 0 }, killY: -25,
   pieces: [{ type: 'flat', len: 60 }, ...ropePieces(LEN, gravity), { type: 'flat', len: 80 }], objects: [{ type: 'rope', x: START, len: LEN }] });
 
-// Drives over at up to `speed` m/s. → { state, x, jumps: longest flight (s) from each end, pitch (rad), sink (m) }
+// Drives over at up to `speed` m/s. → { state, x, jumps: longest flight (s) from each end, rock: mean spin (rad/s), sink (m) }
 function cross(car, speed, gravity) {
-  const run = new Run(level(gravity), car), out = { jumps: [0, 0], pitch: 0, sink: 0 }, { knots } = run.objects[0];
-  let from = null, air = 0;
+  const run = new Run(level(gravity), car), out = { jumps: [0, 0], rock: 0, sink: 0 }, { knots } = run.objects[0];
+  let from = null, air = 0, spin = 0, steps = 0;
   for (let i = 0; i < 120 * 60 && run.state === 'playing' && run.car.chassis.x < END + 50; i++) {
     const b = botInput(run), c = run.car.chassis;
     run.setInput(b.gas && run.car.forwardSpeed < speed, b.brake);
     run.fixedUpdate(STEP);
-    if (c.x > START && c.x < END) { out.pitch = Math.max(out.pitch, Math.abs(c.angle)); out.sink = Math.max(out.sink, ...knots.map(k => -k.q)); }
+    if (c.x > START && c.x < END) { spin += c.w * c.w; steps++; out.sink = Math.max(out.sink, ...knots.map(k => -k.q)); }
     if (run.car.airborne) { from ??= c.x; air += STEP; continue; }
     if (air && from > START - 4 && from < START + 5) out.jumps[0] = Math.max(out.jumps[0], air);
     if (air && from > END - 5 && from < END + 9) out.jumps[1] = Math.max(out.jumps[1], air);
     from = null; air = 0;
   }
-  return { ...out, state: run.state, x: run.car.chassis.x };
+  return { ...out, rock: Math.sqrt(spin / steps), state: run.state, x: run.car.chassis.x };
 }
 
 test('every car gets over, slowly or fast, on Earth and on the Moon', () => {
@@ -41,7 +41,9 @@ test('at speed every car jumps at the start and at the end, and is shaken in bet
   for (const car of CAR_LIST) {
     const r = cross(car, 18);
     assert.ok(r.jumps[0] > 0.4 && r.jumps[1] > 0.3, `${car.id}: jumps ${r.jumps.map(j => j.toFixed(2))} s`);
-    assert.ok(r.pitch > 0.15 && r.sink > 0.4, `${car.id}: pitch ${r.pitch.toFixed(2)}, deck sinks ${r.sink.toFixed(2)} m`);
+    assert.ok(r.rock > 0.8 && r.sink > 0.3, `${car.id}: rocks at ${r.rock.toFixed(2)} rad/s, deck sinks ${r.sink.toFixed(2)} m`);
+    const slow = cross(car, 5).rock;   // the deck writhes by itself, so slow cars rock as well
+    assert.ok(slow > 0.6, `${car.id} slowly: rocks at ${slow.toFixed(2)} rad/s`);
   }
 });
 
@@ -87,7 +89,7 @@ test('bridges hang in every world, first in 1-4', () => {
 
 test('ghosts of a track that has changed are dropped', () => {
   const g = track => ({ time: 50, car: 'kitrinaki', up: {}, inputs: [], ...(track && { track }) });
-  const ghosts = { '1-1': g(), '1-2': g(trackLength(LEVELS['1-2'])), '1-3': g(12), '1-4': g(), '1-6': g(trackLength(LEVELS['1-6'])), 'x-9': g() };
+  const ghosts = { '1-1': g(), '1-2': g(trackMark(LEVELS['1-2'])), '1-3': g(12), '1-4': g(), '1-6': g(trackMark(LEVELS['1-6'])), '1-7': g(Math.floor(trackMark(LEVELS['1-7']) * 10) / 10), 'x-9': g() };
   const save = { minigames: { ghosts } };
   dropStaleGhosts(save);
   assert.deepEqual(Object.keys(ghosts), ['1-1', '1-2', '1-6']);

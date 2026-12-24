@@ -38,16 +38,22 @@ export class Replay {
   }
 }
 
-// Length of a level's track (m). A ghost only fits the track it was driven on, so it carries this.
-export const trackLength = level => Math.round(level.pieces.reduce((s, p) => s + (p.len ?? (p.type === 'loop' ? 4 : 0)), 0) * 10) / 10;
+// Mark of a level's track: a ghost only fits the track it was driven on, so it carries this. It is the
+// length (m), plus hundredths for the version of the rope bridges: raise that when they move differently.
+const ROPE_VERSION = 2;
+const hasRope = level => (level.objects ?? []).some(o => o.type === 'rope');
+export function trackMark(level) {
+  const length = level.pieces.reduce((s, p) => s + (p.len ?? (p.type === 'loop' ? 4 : 0)), 0);
+  return Math.round(length * 10) / 10 + (hasRope(level) ? ROPE_VERSION / 100 : 0);
+}
 
-// Removes the ghosts of levels whose track has changed since. Ghosts from before lengths were kept
+// Removes the ghosts of levels whose track has changed since. Ghosts from before marks were kept
 // fit unless the level got a rope bridge (the first change after that).
 export function dropStaleGhosts(save, levels = LEVELS) {
   const ghosts = save.minigames.ghosts;
   for (const [id, g] of Object.entries(ghosts)) {
     const level = levels[id];
-    if (!level || (g.track === undefined ? (level.objects ?? []).some(o => o.type === 'rope') : g.track !== trackLength(level))) delete ghosts[id];
+    if (!level || (g.track === undefined ? hasRope(level) : g.track !== trackMark(level))) delete ghosts[id];
   }
 }
 
@@ -56,7 +62,7 @@ export function offerGhost(save, levelId, recorder, time, carId) {
   const ghosts = save.minigames.ghosts, old = ghosts[levelId];
   if (old && old.time <= time) return false;
   delete ghosts[levelId]; // re-insert last: the oldest ghosts are dropped first
-  ghosts[levelId] = { time, car: carId, up: upgradeLevels(save, carId), inputs: recorder.changes, ...(LEVELS[levelId] && { track: trackLength(LEVELS[levelId]) }) };
+  ghosts[levelId] = { time, car: carId, up: upgradeLevels(save, carId), inputs: recorder.changes, ...(LEVELS[levelId] && { track: trackMark(LEVELS[levelId]) }) };
   for (const id of Object.keys(ghosts).slice(0, Math.max(0, Object.keys(ghosts).length - MAX_GHOSTS))) delete ghosts[id];
   return true;
 }

@@ -22,8 +22,13 @@ export const ROPE = { pull: 900, rest: 5, damp: 0.6, smooth: 3, push: 65, yield:
 // Limits: push in car weights, knot speed (m/s), way from rest (m). Next to the ground the ropes hold tight
 // (`end` m more for every knot away from it), or a fast car would run into a steep last timber.
 export const MAX = { share: 3, speed: 5, down: 1.5, up: 0.8, end: 0.08 };
-export const LOOSE = { uneven: 0.04 };   // m the knots lie off the smooth curve
-const WIND = 0.7;            // m/s², a slow breeze that never lets it hang still
+// uneven: m the knots lie off the smooth curve · tip: how much a timber tips about its middle under a
+// wheel (its far end lifts) · wind: m/s², a slow breeze that never lets it hang still
+export const LOOSE = { uneven: 0.04, tip: 1, wind: 0.7 };
+// The deck writhes: a wave of `high` m runs along it, `turn` rad per knot (about two wheelbases long, so
+// it lifts the nose and the tail of a car in turn) and `speed` rad/s (negative: towards the car). It
+// dies out over `ends` knots at both ends.
+export const SWAY = { high: 0.2, turn: 1.1, speed: -2, ends: 7 };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -37,7 +42,7 @@ export class RopeBridge {
     // n + 1 knots; q = way from rest, v = its speed. The first and the last are tied to the ground.
     this.knots = Array.from({ length: n + 1 }, (_, j) => {
       const s = j / n, inner = j > 0 && j < n ? 1 : 0;
-      return { rest: left + (right - left) * s - 4 * sag * s * (1 - s) + inner * LOOSE.uneven * Math.sin(j * 2.4), q: 0, v: 0, push: 0, load: 0 };
+      return { rest: left + (right - left) * s - 4 * sag * s * (1 - s) + inner * LOOSE.uneven * Math.sin(j * 2.4), q: 0, v: 0, push: 0, load: 0, sway: 0 };
     });
     this.timbers = Array.from({ length: n }, (_, i) => {
       const at = this.place(i);
@@ -48,7 +53,7 @@ export class RopeBridge {
     });
   }
 
-  height(j) { return this.knots[j].rest + this.knots[j].q; }
+  height(j) { const k = this.knots[j]; return k.rest + k.q + k.sway; }
 
   // Where timber i lies: its top edge joins knots i and i + 1.
   place(i) {
@@ -69,8 +74,9 @@ export class RopeBridge {
         if (!c.bodyA.userData?.car && !c.bodyB.userData?.car) continue;
         for (const p of c.points) {
           const s = p.normalImpulse / weight, f = clamp((p.x - this.x) / this.pitch - i, 0, 1);
+          const lever = LOOSE.tip * (0.5 - f);
           share += s;
-          knots[i].push += s * (1 - f); knots[i + 1].push += s * f;
+          knots[i].push += s * (1 - f + lever); knots[i + 1].push += s * (f - lever);
         }
       }
       if (share > 0 && i !== this.last) {
@@ -79,12 +85,12 @@ export class RopeBridge {
       }
     });
 
-    for (const k of knots) k.load += (Math.min(MAX.share, k.push) - k.load) * Math.min(1, dt / ROPE.yield);
+    for (const k of knots) k.load += (clamp(k.push, -MAX.share, MAX.share) - k.load) * Math.min(1, dt / ROPE.yield);
 
     const force = knots.map((k, j) => {
       if (j === 0 || j === n) return 0;
       const a = knots[j - 1], b = knots[j + 1];
-      return g * (ROPE.pull * (a.q - 2 * k.q + b.q) - ROPE.rest * k.q - push * k.load + WIND * Math.sin(run.world.time * slow * 1.4 + j * 0.3))
+      return g * (ROPE.pull * (a.q - 2 * k.q + b.q) - ROPE.rest * k.q - push * k.load + LOOSE.wind * Math.sin(run.world.time * slow * 1.4 + j * 0.3))
         + slow * (ROPE.smooth * (a.v - 2 * k.v + b.v) - ROPE.damp * k.v);
     });
     knots.forEach((k, j) => {
@@ -93,6 +99,7 @@ export class RopeBridge {
       const tight = MAX.end * Math.min(j, n - j), down = Math.min(MAX.down, tight), up = Math.min(MAX.up, tight);
       if (k.q < -down || k.q > up) { k.q = clamp(k.q, -down, up); k.v = 0; }
     });
+    knots.forEach((k, j) => { k.sway = SWAY.high * Math.min(1, Math.min(j, n - j) / SWAY.ends) * Math.sin(j * SWAY.turn - run.world.time * slow * SWAY.speed); });
     timbers.forEach((b, i) => {
       const to = this.place(i);
       b.vx = (to.x - b.x) / dt; b.vy = (to.y - b.y) / dt; b.w = (to.angle - b.angle) / dt;
