@@ -36,7 +36,7 @@ export function defaultSave() {
     levels: {},
     cars: { owned: ['kitrinaki'], selected: 'kitrinaki' },
     upgrades: {},
-    settings: { muted: false, master: 0.8, music: 0.6, sfx: 0.9 },
+    settings: { muted: false, master: 0.8, music: 0.6, sfx: 0.9, lang: 'el' },
     stats: { runs: 0, finishes: 0, explosions: 0, flips: 0, coinsEarned: 0, distance: 0, perfects: 0, bestFlip: 0, frontFlips: 0, dailies: 0, minis: 0 },
     minigames: defaultMinigames(),
     meta: defaultMeta(),
@@ -125,6 +125,7 @@ export function normalize(raw) {
     master: num(s.master, d.settings.master, 0, 1),
     music: num(s.music, d.settings.music, 0, 1),
     sfx: num(s.sfx, d.settings.sfx, 0, 1),
+    lang: s.lang === 'en' ? 'en' : 'el',
   };
 
   const st = isObj(raw.stats) ? raw.stats : {};
@@ -168,7 +169,7 @@ export function save(data, storage = defaultStorage()) {
   return storage ? write(storage, KEY, JSON.stringify(data)) : false;
 }
 
-// Wipes progress but keeps the sound settings (same object: the audio holds a reference to it).
+// Wipes progress but keeps the settings (same object: the audio holds a reference to it).
 export function resetSave(data) {
   const settings = data.settings;
   Object.assign(data, defaultSave());

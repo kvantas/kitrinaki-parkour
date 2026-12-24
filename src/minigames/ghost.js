@@ -11,6 +11,7 @@ import { applyUpgrades } from '../cars/upgrades.js';
 import { earn } from '../game/progress.js';
 import { upgradeLevels } from '../game/shop.js';
 import { MAX_GHOSTS } from '../core/save.js';
+import { t } from '../core/i18n.js';
 
 const WIN_COINS = 30, PER_SECOND = 10, MAX_SECONDS = 5;
 
@@ -40,7 +41,7 @@ export class Replay {
 
 // Mark of a level's track: a ghost only fits the track it was driven on, so it carries this. It is the
 // length (m), plus hundredths for the version of the rope bridges: raise that when they move differently.
-const ROPE_VERSION = 2;
+const ROPE_VERSION = 3;
 const hasRope = level => (level.objects ?? []).some(o => o.type === 'rope');
 export function trackMark(level) {
   const length = level.pieces.reduce((s, p) => s + (p.len ?? (p.type === 'loop' ? 4 : 0)), 0);
@@ -94,17 +95,17 @@ export class GhostRace extends MiniGame {
 
   get hud() {
     const gap = this.ghost.car.chassis.x - this.run.car.chassis.x;
-    const info = this.ghost.state === 'finished' ? 'Το φάντασμα τερμάτισε' : gap >= 0 ? `Φάντασμα μπροστά ${Math.round(gap)} μ` : `Είσαι μπροστά ${Math.round(-gap)} μ`;
+    const info = this.ghost.state === 'finished' ? t('Το φάντασμα τερμάτισε') : gap >= 0 ? t`Φάντασμα μπροστά ${Math.round(gap)} μ` : t`Είσαι μπροστά ${Math.round(-gap)} μ`;
     return { time: this.run.time, info, big: '' };
   }
 
   finish(save) {
     const run = this.run;
-    if (run.state !== 'finished') return { title: 'Έχασες!', lines: ['Προσπάθησε ξανά!'], earned: 0, record: false };
+    if (run.state !== 'finished') return { title: t('Έχασες!'), lines: [t('Προσπάθησε ξανά!')], earned: 0, record: false };
     const faster = this.best.time - run.time;
-    if (faster <= 0) return { title: 'Σχεδόν!', lines: ['Το φάντασμα ήταν πιο γρήγορο.'], earned: 0, record: false };
+    if (faster <= 0) return { title: t('Σχεδόν!'), lines: [t('Το φάντασμα ήταν πιο γρήγορο.')], earned: 0, record: false };
     const earned = earn(save, WIN_COINS + PER_SECOND * Math.min(MAX_SECONDS, Math.floor(faster)));
     offerGhost(save, this.levelId, this.recorder, run.time, this.spec.id);
-    return { title: 'Κέρδισες το φάντασμα!', lines: [`${faster.toFixed(1)} δευτ. πιο γρήγορα`], earned, record: true };
+    return { title: t('Κέρδισες το φάντασμα!'), lines: [t`${faster.toFixed(1)} δευτ. πιο γρήγορα`], earned, record: true };
   }
 }

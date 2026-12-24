@@ -5,6 +5,7 @@ import { MiniGame } from './base.js';
 import { generateTrack } from '../game/generator.js';
 import { mulberry32, pick } from '../core/rng.js';
 import { earn } from '../game/progress.js';
+import { t } from '../core/i18n.js';
 
 export const DAILY_REWARD = 100;
 
@@ -15,13 +16,13 @@ export const msUntilTomorrow = (now = new Date()) => new Date(now.getFullYear(),
 
 export function countdownText(now = new Date()) {
   const min = Math.ceil(msUntilTomorrow(now) / 60000);
-  return `${Math.floor(min / 60)}ω ${min % 60}λ`;
+  return t`${Math.floor(min / 60)}ω ${min % 60}λ`;
 }
 
 const GOALS = {
-  time: { make: rng => pick(rng, [80, 90, 100]), text: v => `Τερμάτισε σε κάτω από ${v} δευτ.`, met: (r, v) => r.time < v },
-  coins: { make: (rng, track) => 5 * Math.round(0.25 * track.coins.reduce((n, c) => n + (c.row?.count ?? 1), 0) / 5), text: v => `Μάζεψε ${v} νομίσματα`, met: (r, v) => r.collected >= v },
-  bonus: { make: () => 20, text: v => `Κέρδισε ${v} μπόνους από ακροβατικά`, met: (r, v) => r.bonus >= v },
+  time: { make: rng => pick(rng, [80, 90, 100]), text: v => t`Τερμάτισε σε κάτω από ${v} δευτ.`, met: (r, v) => r.time < v },
+  coins: { make: (rng, track) => 5 * Math.round(0.25 * track.coins.reduce((n, c) => n + (c.row?.count ?? 1), 0) / 5), text: v => t`Μάζεψε ${v} νομίσματα`, met: (r, v) => r.collected >= v },
+  bonus: { make: () => 20, text: v => t`Κέρδισε ${v} μπόνους από ακροβατικά`, met: (r, v) => r.bonus >= v },
 };
 
 export function dailyChallenge(seed) {
@@ -37,7 +38,7 @@ export const goalMet = (goal, result) => result.finished && GOALS[goal.type].met
 // Text for the mini-games list.
 export function dailyStatus(save, now = new Date()) {
   const seed = dateSeed(now), { goal } = dailyChallenge(seed);
-  return save.minigames.daily.lastDone === seed ? { done: true, text: `✔ Έγινε! Νέα σε ${countdownText(now)}` } : { done: false, text: goal.text };
+  return save.minigames.daily.lastDone === seed ? { done: true, text: t`✔ Έγινε! Νέα σε ${countdownText(now)}` } : { done: false, text: goal.text };
 }
 
 export class Daily extends MiniGame {
@@ -57,11 +58,11 @@ export class Daily extends MiniGame {
 
   finish(save, now = new Date()) {
     const r = this.run.result, daily = save.minigames.daily;
-    if (!r.finished) return { title: 'Έχασες!', lines: [this.goal.text], earned: 0, record: false };
-    if (!goalMet(this.goal, r)) return { title: 'Σχεδόν!', lines: [this.goal.text, 'Δοκίμασε ξανά!'], earned: 0, record: false };
+    if (!r.finished) return { title: t('Έχασες!'), lines: [this.goal.text], earned: 0, record: false };
+    if (!goalMet(this.goal, r)) return { title: t('Σχεδόν!'), lines: [this.goal.text, t('Δοκίμασε ξανά!')], earned: 0, record: false };
     const first = daily.lastDone !== this.seed;
     daily.lastDone = this.seed;
-    const lines = [this.goal.text, first ? 'Στόχος επιτεύχθηκε!' : 'Το έπαιρνες ήδη σήμερα.', `Νέα πρόκληση σε ${countdownText(now)}`];
-    return { title: 'Τερμάτισες!', lines, earned: first ? earn(save, DAILY_REWARD) : 0, record: false };
+    const lines = [this.goal.text, t(first ? 'Στόχος επιτεύχθηκε!' : 'Το έπαιρνες ήδη σήμερα.'), t`Νέα πρόκληση σε ${countdownText(now)}`];
+    return { title: t('Τερμάτισες!'), lines, earned: first ? earn(save, DAILY_REWARD) : 0, record: false };
   }
 }

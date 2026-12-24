@@ -6,12 +6,16 @@ import { LEVEL_LIST } from '../levels/index.js';
 import { CAR_LIST } from '../cars/specs.js';
 import { UPGRADES, MAX_LEVEL } from '../cars/upgrades.js';
 
-// Cheat code: opens every level and gives every car with every upgrade at the top level.
-// It starts with 0, so it can never be a level code (those are 1000..9999).
+// Cheat codes: 0777 opens every level and gives every car with every upgrade at the top level, 0666
+// opens every level and leaves the cars alone. They start with 0, so they can never be a level code
+// (those are 1000..9999).
 export const CHEAT_CODE = '0777';
+export const LEVELS_CODE = '0666';
+
+const openAll = (save, list) => { save.codeUnlock = list[list.length - 1].id; };
 
 export function applyCheat(save, list = LEVEL_LIST, cars = CAR_LIST) {
-  save.codeUnlock = list[list.length - 1].id;
+  openAll(save, list);
   for (const car of cars) {
     if (!save.cars.owned.includes(car.id)) save.cars.owned.push(car.id);
     for (const u of UPGRADES) save.upgrades[`${car.id}.${u.id}`] = MAX_LEVEL;
@@ -38,9 +42,10 @@ export const codeOpens = (save, id, list = LEVEL_LIST) =>
   !!save.codeUnlock && indexOf(id, list) >= 0 && indexOf(id, list) <= indexOf(save.codeUnlock, list);
 
 // Applies a typed code → { ok: true, levelId, opened (levels newly reachable by code) },
-// { ok: true, cheat: true } for the cheat code, or { ok: false }.
+// { ok: true, cheat: 'all' | 'levels' } for a cheat code, or { ok: false }.
 export function enterCode(save, code, list = LEVEL_LIST) {
-  if (code === CHEAT_CODE) { applyCheat(save, list); return { ok: true, cheat: true }; }
+  if (code === CHEAT_CODE) { applyCheat(save, list); return { ok: true, cheat: 'all' }; }
+  if (code === LEVELS_CODE) { openAll(save, list); return { ok: true, cheat: 'levels' }; }
   const id = codeLevel(code, list);
   if (!id) return { ok: false };
   const before = save.codeUnlock ? indexOf(save.codeUnlock, list) : -1, i = indexOf(id, list);

@@ -5,6 +5,7 @@
 import { upgradeLevel } from './shop.js';
 import { LEVEL_LIST } from '../levels/index.js';
 import { isUnlocked } from './progress.js';
+import { t } from '../core/i18n.js';
 
 export const NEED_NAMES = { engine: 'Μηχανή', grip: 'Λάστιχα', suspension: 'Ανάρτηση' };
 export const GATE_CAR = 'kitrinaki';
@@ -18,7 +19,7 @@ export function levelNeeds(def) {
   return out;
 }
 
-export const needText = needs => Object.entries(needs).map(([k, v]) => `${NEED_NAMES[k]} ${v}`).join(', ');
+export const needText = needs => Object.entries(needs).map(([k, v]) => `${t(NEED_NAMES[k])} ${v}`).join(', ');
 
 // Needs the Κιτρινάκι does not meet yet: [{ stat, level, have }].
 export const missingNeeds = (save, def) => Object.entries(levelNeeds(def))
@@ -41,32 +42,32 @@ export function gateTip(run, save, carId) {
   const x = run.car.chassis.x;
   const gate = run.objects.find(o => o.def.type === 'gate' && x > o.def.x - SIGN_AHEAD && x < o.def.x + SIGN_AFTER);
   if (!gate) return '';
-  const { need, level, kind = 'jump' } = gate.def, name = NEED_NAMES[need], what = WHAT[kind];
-  const car = kind === 'jump' ? 'γρήγορο αμάξι' : kind === 'drop' ? 'αμάξι με γερή ανάρτηση' : need === 'grip' ? 'αμάξι που πιάνει στον πάγο' : 'δυνατό αμάξι';
-  if (carId !== GATE_CAR) return `${what}: θέλει ${car} (Κιτρινάκι με ${name} ${level})`;
+  const { need, level, kind = 'jump' } = gate.def, name = t(NEED_NAMES[need]), what = t(WHAT[kind]);
+  const car = t(kind === 'jump' ? 'γρήγορο αμάξι' : kind === 'drop' ? 'αμάξι με γερή ανάρτηση' : need === 'grip' ? 'αμάξι που πιάνει στον πάγο' : 'δυνατό αμάξι');
+  if (carId !== GATE_CAR) return t`${what}: θέλει ${car} (Κιτρινάκι με ${name} ${level})`;
   const have = upgradeLevel(save, GATE_CAR, need);
-  const go = { jump: 'Γκάζι μέχρι τέρμα', climb: 'Γκάζι από την αρχή και χωρίς σούζα', drop: 'Κράτα το αμάξι ίσιο στον αέρα' }[kind];
-  return have >= level ? `${what}! ${go} (${name} ${level} ✔)` : `${what}: θέλει ${name} ${level} — έχεις ${have}`;
+  const go = t({ jump: 'Γκάζι μέχρι τέρμα', climb: 'Γκάζι από την αρχή και χωρίς σούζα', drop: 'Κράτα το αμάξι ίσιο στον αέρα' }[kind]);
+  return have >= level ? t`${what}! ${go} (${name} ${level} ✔)` : t`${what}: θέλει ${name} ${level} — έχεις ${have}`;
 }
 
 // Line for the «Έχασες!» panel after failing at a gate → { text, garage } (garage: an upgrade is missing).
 export function gateAdvice(fail, save, carId) {
   if (!fail) return null;
-  const name = NEED_NAMES[fail.need], have = upgradeLevel(save, GATE_CAR, fail.need), kind = fail.kind ?? 'jump';
-  const miss = { jump: 'Δεν έφτασες!', climb: 'Δεν ανέβηκες!', drop: 'Πολύ σκληρή προσγείωση!' }[kind];
-  if (carId !== GATE_CAR) return { text: `${miss} Δοκίμασε το Κιτρινάκι με ${name} ${fail.level} ή άλλο αμάξι.`, garage: true };
-  if (have < fail.level) return { text: `${miss} Θέλει ${name} ${fail.level} (έχεις ${have}). Αναβάθμισε στο γκαράζ.`, garage: true };
+  const name = t(NEED_NAMES[fail.need]), have = upgradeLevel(save, GATE_CAR, fail.need), kind = fail.kind ?? 'jump';
+  const miss = t({ jump: 'Δεν έφτασες!', climb: 'Δεν ανέβηκες!', drop: 'Πολύ σκληρή προσγείωση!' }[kind]);
+  if (carId !== GATE_CAR) return { text: t`${miss} Δοκίμασε το Κιτρινάκι με ${name} ${fail.level} ή άλλο αμάξι.`, garage: true };
+  if (have < fail.level) return { text: t`${miss} Θέλει ${name} ${fail.level} (έχεις ${have}). Αναβάθμισε στο γκαράζ.`, garage: true };
   const how = {
     jump: 'Κράτα γκάζι μέχρι τέρμα σε όλη τη φόρα πριν το άλμα!',
     climb: 'Πάτα γκάζι από την αρχή της ανηφόρας και άφησέ το λίγο αν σηκώνεται η μύτη!',
     drop: 'Κράτα το αμάξι ίσιο στον αέρα και προσγειώσου στις ρόδες!',
   };
-  return { text: how[kind], garage: false };
+  return { text: t(how[kind]), garage: false };
 }
 
 // «Έχασες!» line for a run lost to a hard landing outside any gate.
 export const landingAdvice = cause => (cause === 'landing'
-  ? { text: 'Πολύ σκληρή προσγείωση! Με καλύτερη Ανάρτηση αντέχεις μεγαλύτερες πτώσεις.', garage: true }
+  ? { text: t('Πολύ σκληρή προσγείωση! Με καλύτερη Ανάρτηση αντέχεις μεγαλύτερες πτώσεις.'), garage: true }
   : null);
 
 // Hints for the contraptions that need a different driving style, while a level is new to the player.
@@ -79,5 +80,5 @@ const TIPS = {
 export function contraptionTip(run) {
   const x = run.car.chassis.x;
   const o = run.objects.find(k => TIPS[k.def.type] && x > (k.def.button ?? k.def.x) - 35 && x < k.def.x + 2);
-  return o ? TIPS[o.def.type] : '';
+  return o ? t(TIPS[o.def.type]) : '';
 }

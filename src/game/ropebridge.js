@@ -18,17 +18,21 @@ const SAG = 0.05;            // rest sag as a share of the length
 // Per unit of timber mass: neighbour pull, pull to the rest place, damping (whole bridge / between
 // neighbours). push: m/s² the full weight of a 340 kg car gives a knot (√ of the mass for others)
 // yield: s the ropes take to feel a load; without it heavy wheels and deck rock each other for ever
-export const ROPE = { pull: 900, rest: 5, damp: 0.6, smooth: 3, push: 65, yield: 0.015 };
+export const ROPE = { pull: 700, rest: 5, damp: 0.4, smooth: 3, push: 80, yield: 0.015 };
 // Limits: push in car weights, knot speed (m/s), way from rest (m). Next to the ground the ropes hold tight
 // (`end` m more for every knot away from it), or a fast car would run into a steep last timber.
-export const MAX = { share: 3, speed: 5, down: 1.5, up: 0.8, end: 0.08 };
+export const MAX = { share: 3, speed: 5, down: 1.5, up: 0.8, end: 0.1 };
 // uneven: m the knots lie off the smooth curve · tip: how much a timber tips about its middle under a
 // wheel (its far end lifts) · wind: m/s², a slow breeze that never lets it hang still
 export const LOOSE = { uneven: 0.04, tip: 1, wind: 0.7 };
-// The deck writhes: a wave of `high` m runs along it, `turn` rad per knot (about two wheelbases long, so
+// The deck writhes: a wave of `high` m runs along it, `turn` rad per knot (about three wheelbases long, so
 // it lifts the nose and the tail of a car in turn) and `speed` rad/s (negative: towards the car). It
 // dies out over `ends` knots at both ends.
-export const SWAY = { high: 0.2, turn: 1.1, speed: -2, ends: 7 };
+export const SWAY = { high: 0.35, turn: 0.95, speed: -3, ends: 7 };
+// The ropes at the sides hold a car that tips over: beyond `free` rad from the slope of the deck they turn
+// it back (rad/s² per rad, damping per s), and they never let it spin faster than `spin` rad/s, or it would
+// leave the bridge tumbling. Only while it touches the bridge, so flips in the air stay free.
+export const RAIL = { free: 0.5, pull: 90, damp: 7, spin: 4, past: 7 };   // past: m beyond the ends (the ramps)
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -61,7 +65,17 @@ export class RopeBridge {
     return { x: this.x + this.pitch * (i + 0.5) + Math.sin(angle) * THICK / 2, y: (a + b) / 2 - Math.cos(angle) * THICK / 2, angle };
   }
 
+  holdCar(car) {
+    const c = car.chassis, n = this.timbers.length, i = (c.x - this.x) / this.pitch;
+    if (car.state !== 'driving' || car.airborne || i < -RAIL.past / this.pitch || i > n + RAIL.past / this.pitch) return;
+    const deck = this.timbers[clamp(Math.floor(i), 0, n - 1)].angle, tilt = Math.atan2(Math.sin(c.angle - deck), Math.cos(c.angle - deck));
+    const over = Math.sign(tilt) * Math.max(0, Math.abs(tilt) - RAIL.free);
+    c.w = clamp(c.w, -RAIL.spin, RAIL.spin);
+    if (over) c.applyTorque(-c.inertia * (RAIL.pull * over + RAIL.damp * c.w));
+  }
+
   update(dt, run) {
+    this.holdCar(run.car);
     const { knots, timbers } = this, n = timbers.length, mass = run.car.bodies.reduce((m, b) => m + b.mass, 0);
     const weight = -run.world.gy * mass * dt, push = ROPE.push * Math.sqrt(mass / 340);
     // Everything swings slower where gravity is weaker, or the deck would keep throwing the car off.

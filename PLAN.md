@@ -2,7 +2,7 @@
 
 A 2D side-view pixel-art driving game (light-yellow starter car, gas/brake only,
 parkour tracks with ramps, coins, upgrades, buyable cars, worlds, mini-games).
-All in-game text in Greek.
+All in-game text in Greek, with English as an option (step 20).
 
 ---
 
@@ -131,6 +131,7 @@ Model column = who does the work (the main session reviews every step).
 | 17 | Graphics and music | Scenery per world (`src/render/scenes/`), built loops, steep end hills instead of walls, pixel HUD and icons, car details and driver, surface effects; full songs with sections, music that follows the driving | Opus, Sonnet for four sceneries | Each world is recognisable from one screenshot or ten seconds of music; all tests pass |
 | 18 | Loops and cars | Pseudo-3D loops (a ribbon with depth the car winds through, picture only: the physics stays flat), camera that follows the car in loops taller than the screen, seven redrawn cars with clean rotation | Opus | The car stays in view in every loop (`tests/loops.test.js`); cars match the backgrounds in detail |
 | 19 | Rope bridges | Swaying bridges of loose timbers (`src/game/ropebridge.js`: a chain of knots pushed by the wheels), a ramp at both ends, in 19 levels; ghosts of changed tracks are dropped | Opus | Every car gets over at any speed, jumps at both ends and is shaken on the way (`tests/ropebridge.test.js`) |
+| 20 | English and comfort | English texts (`src/core/i18n.js`, `en.js`) with a language button, going on from the last flag by default, garage arrows pick the car, code 0666 (levels only), wilder rope bridges whose ropes catch a tipping car | Opus | No Greek left on any English screen (`tests/i18n.test.js`); no crash in 576 bridge crossings |
 
 ### Order and dependencies
 - 1 → 2 → 3 is the critical path (everything depends on the car feel).

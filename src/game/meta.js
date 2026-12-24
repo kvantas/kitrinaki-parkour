@@ -9,6 +9,7 @@ import { carUnlocked, owns, nextUpgradePrice, upgradeLevel } from './shop.js';
 import { dateSeed } from '../minigames/daily.js';
 import { blockingNeed, NEED_NAMES, GATE_CAR } from './needs.js';
 import { CARS } from '../cars/specs.js';
+import { t } from '../core/i18n.js';
 
 export const LOGIN_REWARDS = [20, 25, 30, 40, 50, 60, 80]; // day 1..7; later days pay the last one
 
@@ -50,14 +51,14 @@ export function nextGoal(save) {
   const block = blockingNeed(save);
   if (block) {
     const price = nextUpgradePrice(save, GATE_CAR, block.stat);
-    const label = `${NEED_NAMES[block.stat]} ${block.have + 1} (${CARS[GATE_CAR].name}) για την πίστα ${block.levelId}`;
+    const label = t`${t(NEED_NAMES[block.stat])} ${block.have + 1} (${t(CARS[GATE_CAR].name)}) για την πίστα ${block.levelId}`;
     return { label, price, car: GATE_CAR, stat: block.stat, levelId: block.levelId, short: Math.max(0, price - save.coins) };
   }
   const car = CAR_LIST.find(c => c.id === save.cars.selected);
-  const options = CAR_LIST.filter(c => carUnlocked(save, c.id) && !owns(save, c.id)).map(c => ({ label: c.name, price: c.price, car: c.id }));
+  const options = CAR_LIST.filter(c => carUnlocked(save, c.id) && !owns(save, c.id)).map(c => ({ label: t(c.name), price: c.price, car: c.id }));
   for (const u of UPGRADES) {
     const price = nextUpgradePrice(save, car.id, u.id);
-    if (price !== null) options.push({ label: `${u.name} ${upgradeLevel(save, car.id, u.id) + 1} (${car.name})`, price, car: car.id, stat: u.id });
+    if (price !== null) options.push({ label: `${t(u.name)} ${upgradeLevel(save, car.id, u.id) + 1} (${t(car.name)})`, price, car: car.id, stat: u.id });
   }
   if (!options.length) return null;
   const best = options.reduce((a, b) => (b.price < a.price ? b : a));
@@ -69,14 +70,14 @@ export function nextCar(save) {
   const cars = CAR_LIST.filter(c => c.price > 0 && carUnlocked(save, c.id) && !owns(save, c.id));
   if (!cars.length) return null;
   const car = cars.reduce((a, b) => (b.price < a.price ? b : a));
-  return { label: car.name, price: car.price, have: Math.min(save.coins, car.price) };
+  return { label: t(car.name), price: car.price, have: Math.min(save.coins, car.price) };
 }
 
-// Greek line for the screens.
+// Line for the screens.
 export function goalText(goal) {
   if (!goal) return '';
-  return goal.short ? `Επόμενο: ${goal.label} — λείπουν ● ${goal.short}` : `Μπορείς να πάρεις: ${goal.label}!`;
+  return goal.short ? t`Επόμενο: ${goal.label} — λείπουν ● ${goal.short}` : t`Μπορείς να πάρεις: ${goal.label}!`;
 }
 
 // Savings line for the next car, shown when the next goal is something else.
-export const carText = car => (car ? `Κουμπαράς για ${car.label}: ● ${car.have}/${car.price}` : '');
+export const carText = car => (car ? t`Κουμπαράς για ${car.label}: ● ${car.have}/${car.price}` : '');

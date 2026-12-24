@@ -194,8 +194,9 @@ export const withDrop = (def, level, targetTime) => withGate(def, dropGate(level
 // A ramp up to a swaying bridge (game/ropebridge.js) and another at its far end: the car leaves the
 // ground at both. Weak gravity makes long jumps, so there the ramps are lower.
 export function ropePieces(len, gravity = 9.81) {
-  const rise = gravity < 5 ? 0.4 : 0.8;
-  return [{ type: 'kicker', len: 8, rise }, { type: 'gap', len }, { type: 'kicker', len: 6, rise }, { type: 'landing', len: 18, drop: 2 * rise }];
+  // The way out is steeper: the car has lost speed on the timbers by then.
+  const [up, out] = gravity < 5 ? [0.4, 0.5] : [0.8, 1.1];
+  return [{ type: 'kicker', len: 8, rise: up }, { type: 'gap', len }, { type: 'kicker', len: 6, rise: out }, { type: 'landing', len: 18, drop: up + out }];
 }
 
 // A level with a rope bridge of `len` m on the flat at x = at (its ramp starts there).

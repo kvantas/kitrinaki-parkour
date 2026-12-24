@@ -9,6 +9,8 @@
 //   { type: 'air', label, coins }       airtime > 1 s
 //   { type: 'perfect', label, coins }   both wheels down together, chassis parallel to the ground
 
+import { t } from '../core/i18n.js';
+
 const TAU = 2 * Math.PI;
 const MIN_AIR = 0.3;           // s; shorter hops (bumps) are not tricks
 const BIG_AIR = 1.0;           // s
@@ -63,12 +65,12 @@ export class Tricks {
     if (n) {
       out.push({
         type: 'flip', n, coins: COINS.flip * Math.abs(n),
-        label: (n > 0 ? 'Ανάποδη τούμπα' : 'Μπροστινή τούμπα') + (Math.abs(n) > 1 ? ` ×${Math.abs(n)}` : ''),
+        label: t(n > 0 ? 'Ανάποδη τούμπα' : 'Μπροστινή τούμπα') + (Math.abs(n) > 1 ? ` ×${Math.abs(n)}` : ''),
       });
     }
     if (air > BIG_AIR) {
-      out.push({ type: 'air', label: 'Πτήση!', coins: COINS.airPer * (1 + Math.floor((air - BIG_AIR) / COINS.airStep)) });
+      out.push({ type: 'air', label: t('Πτήση!'), coins: COINS.airPer * (1 + Math.floor((air - BIG_AIR) / COINS.airStep)) });
     }
-    if (perfect) out.push({ type: 'perfect', label: 'Τέλεια προσγείωση!', coins: COINS.perfect });
+    if (perfect) out.push({ type: 'perfect', label: t('Τέλεια προσγείωση!'), coins: COINS.perfect });
   }
 }

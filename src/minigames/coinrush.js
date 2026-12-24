@@ -8,6 +8,7 @@ import { generateTrack } from '../game/generator.js';
 import { groundAt } from '../game/terrain.js';
 import { STEP } from '../game/run.js';
 import { earn } from '../game/progress.js';
+import { t } from '../core/i18n.js';
 
 export const TANK = 100;
 const BURN_GAS = 4, BURN_IDLE = 1.5;  // per second
@@ -55,7 +56,7 @@ export class CoinRush extends MiniGame {
 
   get hud() {
     const n = Math.ceil(this.fuel / 12.5);
-    return { time: null, info: `Καύσιμο ${'▮'.repeat(n)}${'▯'.repeat(8 - n)} · ${Math.round(this.distance)} μ`, big: `● ${this.run.coinsCollected}` };
+    return { time: null, info: t`Καύσιμο ${'▮'.repeat(n)}${'▯'.repeat(8 - n)} · ${Math.round(this.distance)} μ`, big: `● ${this.run.coinsCollected}` };
   }
 
   finish(save) {
@@ -65,8 +66,8 @@ export class CoinRush extends MiniGame {
     rec.bestDistance = Math.max(rec.bestDistance, Math.round(this.distance));
     const earned = earn(save, Math.floor(coins / COINS_PER));
     return {
-      title: this.run.state === 'lost' ? 'Έσκασες!' : this.fuel <= 0 ? 'Τέλος καυσίμου!' : 'Τέλος δρόμου!',
-      lines: [`Νομίσματα ${coins} · Απόσταση ${Math.round(this.distance)} μ`, `Ρεκόρ ${rec.bestCoins} νομίσματα · ${rec.bestDistance} μ`, `1 νόμισμα κάθε ${COINS_PER} που μάζεψες`], earned, record,
+      title: t(this.run.state === 'lost' ? 'Έσκασες!' : this.fuel <= 0 ? 'Τέλος καυσίμου!' : 'Τέλος δρόμου!'),
+      lines: [t`Νομίσματα ${coins} · Απόσταση ${Math.round(this.distance)} μ`, t`Ρεκόρ ${rec.bestCoins} νομίσματα · ${rec.bestDistance} μ`, t`1 νόμισμα κάθε ${COINS_PER} που μάζεψες`], earned, record,
     };
   }
 }

@@ -3,6 +3,7 @@
 // Behind the menus the canvas shows an attract mode: the bot driving level 1-1.
 
 import { Input } from './core/input.js';
+import { t, language, otherLanguage, setLanguage } from './core/i18n.js';
 import * as store from './core/save.js';
 import { Run, STEP } from './game/run.js';
 import { botInput } from './game/bot.js';
@@ -44,7 +45,7 @@ const persist = () => store.save(save);
 const audio = new GameAudio(save.settings, persist);
 const menus = new Menus($('menu'), save, act);
 
-const showSound = () => { soundEl.innerHTML = withIcons(save.settings.muted ? '🔇 Ήχος: όχι' : '🔈 Ήχος: ναι'); };
+const showSound = () => { soundEl.innerHTML = withIcons(t(save.settings.muted ? '🔇 Ήχος: όχι' : '🔈 Ήχος: ναι')); };
 audio.onChange = () => { showSound(); if (mode === 'settings') menus.refresh(); };
 showSound();
 // Writes only when the text changed (DOM writes every frame are wasteful).
@@ -61,7 +62,7 @@ function setTouch() {
   touch = true;
   stage.classList.add('touch');
   document.body.classList.add('touch');
-  helpEl.textContent = HELP[1];
+  helpEl.textContent = t(HELP[1]);
   checkOrientation();
 }
 setupPedals({ gas: $('pedalGas'), brake: $('pedalBrake') }, input.touch);
@@ -69,9 +70,22 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('gesturestart', e => e.preventDefault());
 
 // Fullscreen button (hidden where the API is missing) and the F key.
-const showFs = () => { fsEl.innerHTML = withIcons(fullscreen.active() ? '⛶ Πλήρης οθόνη: ναι' : '⛶ Πλήρης οθόνη: όχι'); };
+const showFs = () => { fsEl.innerHTML = withIcons(t(fullscreen.active() ? '⛶ Πλήρης οθόνη: ναι' : '⛶ Πλήρης οθόνη: όχι')); };
 if (fullscreen.supported()) { fsEl.classList.remove('hidden'); showFs(); }
 fsEl.addEventListener('click', fullscreen.toggle);
+
+// Everything outside the menus that carries text, in the language of the settings.
+function applyLanguage() {
+  setLanguage(save.settings.lang);
+  document.documentElement.lang = language();
+  document.title = `${t('Κιτρινάκι')} Parkour`;
+  helpEl.textContent = t(HELP[touch ? 1 : 0]);
+  document.querySelector('#rotate p').textContent = t('Γύρισε τη συσκευή οριζόντια');
+  $('pause').setAttribute('aria-label', t('Παύση'));
+  showSound();
+  showFs();
+}
+applyLanguage();
 fullscreen.onChange(() => { showFs(); if (mode === 'settings') menus.refresh(); resize(); });
 
 stage.addEventListener('mousedown', e => e.target.closest('button') && e.preventDefault()); // keep keyboard focus off buttons
@@ -88,6 +102,7 @@ document.addEventListener('visibilitychange', () => {
 let mode, settingsFrom, settingsData, garageFrom, run, runInfo, levelId, attract = false, timeScale = 1;
 let tutorial = null;                 // first-level hints (1-1 until finished once)
 let stuckTime = 0;                   // s the car has been stopped while the player pushes a pedal (hop hint)
+let flag = null;                     // where the last level run can go on from: its last flag (Run.checkpoint)
 let gateFail = null;                 // { need, level } of the upgrade gate the car failed at in this run
 let mini = null, miniStart = null;  // the running mini-game, and { id, arg } to restart it
 let recorder = null, carUsed;        // inputs of the level run being played (for its ghost)
@@ -131,6 +146,10 @@ function startLevel(id, opts, carId) {
   setMode('play');
 }
 
+// Goes on from the last flag of the level, or from its start if none was reached. Behind a menu the run
+// on the screen may already be the bot's, so then the flag kept by finishRun counts.
+const fromFlag = () => startLevel(levelId, (attract ? flag : run.checkpoint) ?? undefined);
+
 function startMini(id, arg = miniStart?.arg) {
   endRun();
   miniStart = { id, arg };
@@ -159,7 +178,7 @@ function endRun() {
 function awards() {
   for (const a of checkAchievements(save)) {
     const el = document.createElement('div');
-    el.innerHTML = withIcons(`🏆 ${a.name} +● ${a.reward}`);
+    el.innerHTML = withIcons(`🏆 ${t(a.name)} +● ${a.reward}`);
     toastsEl.append(el);
     setTimeout(() => el.remove(), 3000);
   }
@@ -179,7 +198,7 @@ function enterMenu(m, data) {
 }
 
 function pause() {
-  if (mode === 'play') setMode('paused', { mini: !!mini });
+  if (mode === 'play') setMode('paused', { mini: !!mini, hasFlag: !mini && !!run.checkpoint });
 }
 
 function finishRun() {
@@ -189,7 +208,8 @@ function finishRun() {
   if (r.finished && recorder) offerGhost(save, levelId, recorder, r.time, carUsed);
   awards();
   persist();
-  if (!r.finished) return setMode('lost', { hasCheckpoint: !!run.checkpoint, advice: gateAdvice(gateFail, save, carUsed) ?? landingAdvice(run.car.cause) });
+  flag = run.checkpoint;
+  if (!r.finished) return setMode('lost', { hasFlag: !!flag, advice: gateAdvice(gateFail, save, carUsed) ?? landingAdvice(run.car.cause) });
   const next = nextLevelId(levelId);
   setMode('results', { r, rec, total: save.coins, hasNext: !!next && isUnlocked(save, next), nextId: next });
 }
@@ -226,9 +246,10 @@ function act(name, arg) {
     case 'codeOk': {
       const res = enterCode(save, menus.data.code);
       if (res.ok) persist();
-      const msg = !res.ok ? 'Λάθος κωδικός. Δοκίμασε ξανά!'
-        : res.cheat ? 'Κόλπο! Άνοιξαν όλες οι πίστες και όλα τα αμάξια, με όλες τις αναβαθμίσεις στο τέρμα!'
-        : res.opened ? `Άνοιξαν οι πίστες μέχρι την ${res.levelId}!` : `Η πίστα ${res.levelId} ήταν ήδη ανοιχτή.`;
+      const msg = !res.ok ? t('Λάθος κωδικός. Δοκίμασε ξανά!')
+        : res.cheat === 'all' ? t('Κόλπο! Άνοιξαν όλες οι πίστες και όλα τα αμάξια, με όλες τις αναβαθμίσεις στο τέρμα!')
+        : res.cheat ? t('Κόλπο! Άνοιξαν όλες οι πίστες. Τα αμάξια μένουν όπως είναι.')
+        : res.opened ? t`Άνοιξαν οι πίστες μέχρι την ${res.levelId}!` : t`Η πίστα ${res.levelId} ήταν ήδη ανοιχτή.`;
       return menus.refresh({ code: '', msg, ok: res.ok }, 'digit');
     }
     case 'world': return enterMenu('levels', { world: Number(arg) });
@@ -236,15 +257,21 @@ function act(name, arg) {
     case 'level': return startLevel(arg);
     case 'again': return startLevel(levelId);
     case 'next': return startLevel(nextLevelId(levelId));
-    case 'checkpoint': return startLevel(levelId, run.checkpoint);
+    case 'checkpoint': return fromFlag();
     case 'resume': return setMode('play');
     case 'garage': garageFrom = { mode, data: menus.data }; return setMode('garage', { car: Math.max(0, CAR_LIST.findIndex(c => c.id === save.cars.selected)) });
     case 'closeGarage': return enterMenu(garageFrom.mode, garageFrom.data);
-    case 'carPrev': case 'carNext': case 'carBuy': case 'carPick': case 'upgrade': {
+    case 'lang':
+      save.settings.lang = otherLanguage();
+      persist();
+      applyLanguage();
+      return menus.refresh();
+    case 'carPrev': case 'carNext': case 'carBuy': case 'upgrade': {
+      const before = save.cars.selected;
       menus.refresh(garage.act(save, name, arg, menus.data));
       awards();
       persist();
-      return name === 'carPick' ? startAttract() : undefined;
+      return attract && save.cars.selected !== before ? startAttract() : undefined;   // the new car drives behind the menu
     }
     case 'minis': return enterMenu('minis');
     case 'mini': return arg === 'ghost' ? enterMenu('ghosts') : startMini(arg);
@@ -312,7 +339,7 @@ function handleKeys() {
     else if (code === 'KeyM') audio.toggleMute();
     else if (menus.key(code)) continue;
     else if (mode === 'play' && (code === 'Escape' || code === 'KeyP')) pause();
-    else if (code === 'KeyR' && !attract && mode === 'play') mini ? startMini(miniStart.id) : startLevel(levelId);
+    else if (code === 'KeyR' && !attract && mode === 'play') mini ? startMini(miniStart.id) : fromFlag();
   }
 }
 
@@ -383,7 +410,7 @@ function frame(now) {
     const hint = tutorial && mode === 'play' && run.state === 'playing' ? tutorial.update(tutorialState()) : null;
     const live = !hint && !mini && mode === 'play' && run.state === 'playing';
     stuckTime = live && (input.gas || input.brake) && Math.abs(run.car.forwardSpeed) < 0.5 ? stuckTime + realDt : 0;
-    const stuck = stuckTime > 1.5 ? (touch ? 'Κόλλησες; Πάτα και τα δύο πεντάλ μαζί για να πηδήξεις!' : 'Κόλλησες; Πάτα γκάζι και φρένο (→ και ←) μαζί για να πηδήξεις!') : '';
+    const stuck = stuckTime > 1.5 ? t(touch ? 'Κόλλησες; Πάτα και τα δύο πεντάλ μαζί για να πηδήξεις!' : 'Κόλλησες; Πάτα γκάζι και φρένο (→ και ←) μαζί για να πηδήξεις!') : '';
     const gate = live ? stuck || gateTip(run, save, carUsed) || (save.levels[levelId]?.stars ? '' : contraptionTip(run)) : '';
     setText(tipEl, hint ? hintText(hint, touch) : gate);
     for (const p of mini ? mini.popups : run.popups) {

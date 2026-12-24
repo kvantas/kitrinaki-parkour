@@ -4,6 +4,7 @@
 
 import { MiniGame } from './base.js';
 import { earn } from '../game/progress.js';
+import { t } from '../core/i18n.js';
 
 export const LIP_X = 150;          // end of the kicker
 export const MARKER_EVERY = 10;    // m
@@ -54,15 +55,15 @@ export class LongJump extends MiniGame {
   get done() { return this.distance !== null || this.run.state === 'lost'; }
 
   get hud() {
-    return { time: null, info: 'Μακροβούτι', big: this.phase === 'run' ? '' : `${this.metres.toFixed(1)} μ` };
+    return { time: null, info: t('Μακροβούτι'), big: this.phase === 'run' ? '' : t`${this.metres.toFixed(1)} μ` };
   }
 
   finish(save) {
     const d = Math.round((this.distance ?? 0) * 10) / 10, rec = save.minigames.longjump;
-    if (d <= 0) return { title: 'Έχασες!', lines: ['Δεν προσγειώθηκες σωστά.'], earned: 0, record: false };
+    if (d <= 0) return { title: t('Έχασες!'), lines: [t('Δεν προσγειώθηκες σωστά.')], earned: 0, record: false };
     const record = d > rec.best;
     if (record) rec.best = d;
     const earned = earn(save, Math.floor(d / COINS_PER) + (record ? RECORD_BONUS : 0));
-    return { title: 'Τέλεια προσγείωση!', lines: [`Απόσταση ${d.toFixed(1)} μ`, `Ρεκόρ ${rec.best.toFixed(1)} μ`], earned, record };
+    return { title: t('Τέλεια προσγείωση!'), lines: [t`Απόσταση ${d.toFixed(1)} μ`, t`Ρεκόρ ${rec.best.toFixed(1)} μ`], earned, record };
   }
 }

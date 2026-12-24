@@ -5,6 +5,7 @@
 import { MiniGame } from './base.js';
 import { Run, STEP } from '../game/run.js';
 import { earn } from '../game/progress.js';
+import { t } from '../core/i18n.js';
 
 export const TIME_LIMIT = 60; // s
 const AIR_POINTS = 30, PERFECT_POINTS = 50, FLIP_POINTS = 100;
@@ -57,12 +58,12 @@ export class Stunt extends MiniGame {
 
   get done() { return this.elapsed >= TIME_LIMIT; }
 
-  get hud() { return { time: Math.max(0, TIME_LIMIT - this.elapsed), info: 'Ακροβατικά', big: `${this.score}` }; }
+  get hud() { return { time: Math.max(0, TIME_LIMIT - this.elapsed), info: t('Ακροβατικά'), big: `${this.score}` }; }
 
   finish(save) {
     const rec = save.minigames.stunt, record = this.score > rec.best;
     rec.best = Math.max(rec.best, this.score);
     const earned = earn(save, Math.floor(this.score / POINTS_PER_COIN));
-    return { title: 'Τέλος χρόνου!', lines: [`Πόντοι ${this.score}`, `Ρεκόρ ${rec.best}`], earned, record };
+    return { title: t('Τέλος χρόνου!'), lines: [t`Πόντοι ${this.score}`, t`Ρεκόρ ${rec.best}`], earned, record };
   }
 }

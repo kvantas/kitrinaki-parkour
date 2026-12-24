@@ -41,9 +41,9 @@ test('at speed every car jumps at the start and at the end, and is shaken in bet
   for (const car of CAR_LIST) {
     const r = cross(car, 18);
     assert.ok(r.jumps[0] > 0.4 && r.jumps[1] > 0.3, `${car.id}: jumps ${r.jumps.map(j => j.toFixed(2))} s`);
-    assert.ok(r.rock > 0.8 && r.sink > 0.3, `${car.id}: rocks at ${r.rock.toFixed(2)} rad/s, deck sinks ${r.sink.toFixed(2)} m`);
+    assert.ok(r.rock > 1 && r.sink > 0.3, `${car.id}: rocks at ${r.rock.toFixed(2)} rad/s, deck sinks ${r.sink.toFixed(2)} m`);
     const slow = cross(car, 5).rock;   // the deck writhes by itself, so slow cars rock as well
-    assert.ok(slow > 0.6, `${car.id} slowly: rocks at ${slow.toFixed(2)} rad/s`);
+    assert.ok(slow > 1, `${car.id} slowly: rocks at ${slow.toFixed(2)} rad/s`);
   }
 });
 
@@ -63,17 +63,18 @@ test('fully upgraded cars flat out are not flipped by the end of the deck', () =
   }
 });
 
-test('a car parked in the middle hangs there and the deck calms down', () => {
-  const run = new Run(level(), CARS.teras, { startX: 40 });
-  for (let i = 0; i < 120 * 20; i++) {
-    const v = run.car.forwardSpeed, stop = run.car.chassis.x > START + LEN / 2 - 3;
-    run.setInput(!stop && v < 6, stop && v > 0.2);
-    run.fixedUpdate(STEP);
+test('a car parked in the middle is rocked but stays on, whatever it weighs', () => {
+  for (const car of [CARS.teras, CARS.kitrinaki, CARS.mini]) {
+    const run = new Run(level(), car, { startX: 40 });
+    for (let i = 0; i < 120 * 20; i++) {
+      const v = run.car.forwardSpeed, stop = run.car.chassis.x > START + LEN / 2 - 3;
+      run.setInput(!stop && v < 6, stop && v > 0.2);
+      run.fixedUpdate(STEP);
+    }
+    const x = run.car.chassis.x;
+    assert.equal(run.state, 'playing', car.id);
+    assert.ok(x > START && x < END, `${car.id} at ${(x - START).toFixed(1)} m`);
   }
-  const { knots } = run.objects[0], x = run.car.chassis.x;
-  assert.equal(run.state, 'playing');
-  assert.ok(x > START && x < END, `at ${(x - START).toFixed(1)} m`);
-  assert.ok(Math.max(...knots.map(k => Math.abs(k.v))) < 0.5, 'no wild swinging');
 });
 
 test('the same drive gives the same bridge', () => {

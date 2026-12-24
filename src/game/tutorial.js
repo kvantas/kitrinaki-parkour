@@ -2,6 +2,8 @@
 // show (or null). Each hint shows once, for HINT_TIME seconds of run time or until it is done.
 //   s = { time, x, speed (m/s), airborne, airTime, tilt (cos of the chassis angle), coins }
 
+import { t } from '../core/i18n.js';
+
 export const HINT_TIME = 4;
 export const HINT_LEVEL = '1-1';
 
@@ -26,7 +28,7 @@ const WHEN = {   // trigger per hint, in priority order
 };
 const DONE = { gas: s => s.speed >= 2 || s.x >= START_X };   // other hints just time out
 
-export const hintText = (id, touch) => HINTS[id][touch ? 1 : 0];
+export const hintText = (id, touch) => t(HINTS[id][touch ? 1 : 0]);
 
 export class Tutorial {
   constructor() { this.shown = new Set(); this.cur = null; this.since = 0; }

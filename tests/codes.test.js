@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultSave } from '../src/core/save.js';
-import { levelCode, codeLevel, enterCode, CHEAT_CODE } from '../src/game/codes.js';
+import { levelCode, codeLevel, enterCode, CHEAT_CODE, LEVELS_CODE } from '../src/game/codes.js';
 import { isUnlocked, worldOpen } from '../src/game/progress.js';
 import { LEVEL_LIST, LEVELS } from '../src/levels/index.js';
 import { levelNeeds, missingNeeds, blockingNeed, gateTip, gateAdvice, contraptionTip } from '../src/game/needs.js';
@@ -100,11 +100,22 @@ test('cheat code: every level open, every car owned and fully upgraded, never a 
   const { UPGRADES, MAX_LEVEL } = await import('../src/cars/upgrades.js');
   assert.equal(codeLevel(CHEAT_CODE), null);
   const save = defaultSave();
-  assert.deepEqual(enterCode(save, CHEAT_CODE), { ok: true, cheat: true });
+  assert.deepEqual(enterCode(save, CHEAT_CODE), { ok: true, cheat: 'all' });
   assert.ok(LEVEL_LIST.every(l => isUnlocked(save, l.id)));
   for (const car of Object.values(CARS)) {
     assert.ok(save.cars.owned.includes(car.id) && carUnlocked(save, car.id), car.id);
     for (const u of UPGRADES) assert.equal(upgradeLevel(save, car.id, u.id), MAX_LEVEL);
   }
   assert.equal(save.coins, 0);
+});
+
+test('code 0666: every level open, the cars, upgrades, coins and stars stay as they are', () => {
+  const s = defaultSave();
+  s.coins = 70;
+  s.upgrades['kitrinaki.engine'] = 2;
+  const before = JSON.parse(JSON.stringify(s));
+  assert.equal(LEVELS_CODE, '0666');
+  assert.deepEqual(enterCode(s, '0666'), { ok: true, cheat: 'levels' });
+  for (const l of LEVEL_LIST) assert.ok(isUnlocked(s, l.id), l.id);
+  assert.deepEqual({ ...s, codeUnlock: null }, before);
 });

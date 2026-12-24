@@ -9,7 +9,7 @@ const GLYPHS = {
   Α: 'ehhvhhh', Β: 'uhhuhhu', Γ: 'vgggggg', Δ: '44aahhv', Ε: 'vgguggv', Ζ: 'v1248gv', Η: 'hhhvhhh', Θ: 'ehhvhhe', Ι: 'e44444e', Κ: 'hikokih',
   Λ: '44aahhh', Μ: 'hrllhhh', Ν: 'hpljhhh', Ξ: 'v00e00v', Ο: 'ehhhhhe', Π: 'vhhhhhh', Ρ: 'uhhuggg', Σ: 'vg848gv', Τ: 'v444444', Υ: 'hha4444',
   Φ: '4elle44', Χ: 'hha4ahh', Ψ: 'llle444', Ω: 'ehhhaar',
-  C: 'ehggghe', D: 'uhhhhhu', F: 'vggcggg', G: 'ehgnhhe', L: 'ggggggv', P: 'uhhuggg', R: 'uhhukih', S: 'fgge11u', U: 'hhhhhhe', V: 'hhhhha4', W: 'hhhllra',
+  C: 'ehggghe', D: 'uhhhhhu', F: 'vggcggg', G: 'ehgnhhe', J: '72222ic', L: 'ggggggv', P: 'uhhuggg', Q: 'ehhhlid', R: 'uhhukih', S: 'fgge11u', U: 'hhhhhhe', V: 'hhhhha4', W: 'hhhllra',
   ':': '0cc0cc0', '.': '00000cc', ',': '0000448', '+': '044v440', '-': '000v000', '–': '000v000', '/': '11248gg', '!': '4444404', ';': '0400448',
   '×': '0ha4ah0', '(': '2488842', ')': '8422248', '%': 'op248j3', '·': '0004000', "'": '4400000',
   '●': '0evvve0', '▮': 'vvvvvvv', '▯': 'vhhhhhv',

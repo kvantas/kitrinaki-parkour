@@ -43,7 +43,7 @@ test('invalid fields are repaired, valid ones kept', () => {
   assert.equal(d.coins, 0);
   assert.deepEqual(d.levels, { '1-1': { stars: 3, bestTime: null, bestCoins: 3 } });
   assert.deepEqual(d.cars, { owned: ['kitrinaki', 'x'], selected: 'kitrinaki' });
-  assert.deepEqual(d.settings, { muted: false, master: 1, music: 0.2, sfx: 0.9 });
+  assert.deepEqual(d.settings, { muted: false, master: 1, music: 0.2, sfx: 0.9, lang: 'el' });
   assert.equal(d.stats.runs, 4);
   assert.equal(d.stats.flips, 0);
 });
@@ -64,7 +64,7 @@ test('an unversioned (v0) save loads through the real chain', () => {
 test('old audio settings are imported once, when there is no save', () => {
   const old = JSON.stringify({ muted: true, master: 0.3 });
   const st = memory({ 'kitrinaki.audio': old });
-  assert.deepEqual(load(st).settings, { muted: true, master: 0.3, music: 0.6, sfx: 0.9 });
+  assert.deepEqual(load(st).settings, { muted: true, master: 0.3, music: 0.6, sfx: 0.9, lang: 'el' });
   save(defaultSave(), st);
   assert.equal(load(st).settings.muted, false);
 });

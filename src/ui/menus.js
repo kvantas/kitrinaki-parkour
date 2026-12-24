@@ -2,6 +2,7 @@
 // reported through onAction(act, arg). Works with mouse, touch and keyboard (a visible
 // focus highlight moves with the arrow keys; Enter/Space select, Esc goes back).
 
+import { t, language, otherLanguage, LANGUAGES } from '../core/i18n.js';
 import { PALETTES } from '../render/palettes.js';
 import { withIcons } from '../render/icons.js';
 import { drawThumb } from '../render/thumbs.js';
@@ -31,24 +32,24 @@ const thumb = world => `<canvas class="thumb" data-world="${world}" width="128" 
 
 const VOLUMES = [['master', 'Ήχος γενικά'], ['music', 'Μουσική'], ['sfx', 'Εφέ']];
 const ARROWS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
-const WALLET = new Set(['title', 'worlds', 'levels', 'paused', 'settings', 'minis', 'ghosts']);
+const WALLET = new Set(['title', 'worlds', 'levels', 'settings', 'minis', 'ghosts']);
 const DIGIT_KEYS = Object.fromEntries([...'0123456789'].flatMap(d => [[`Digit${d}`, ['digit', d]], [`Numpad${d}`, ['digit', d]]]));
 
 // name → { back: action for Esc, keys: hotkeys, html(ctx, data), first: id to focus at first }
-const SCREENS = {
+export const SCREENS = {
   title: {
-    html: ({ save }) => `<div class="panel menu" id="title"><h1 class="logo">Κιτρινάκι</h1><p class="sub">Parkour με αμαξάκι</p>
-      <div class="row">${btn('worlds', 'Παίξε', { cls: 'wide' })}${btn('garage', 'Γκαράζ')}${btn('minis', 'Μίνι παιχνίδια')}${btn('trophies', 'Τρόπαια')}${btn('settings', 'Ρυθμίσεις')}</div>
-      ${goalLine(save, true)}</div>`,
+    html: ({ save }) => `<div class="panel menu" id="title"><h1 class="logo">${t('Κιτρινάκι')}</h1><p class="sub">${t('Parkour με αμαξάκι')}</p>
+      <div class="row">${btn('worlds', t('Παίξε'), { cls: 'wide' })}${btn('garage', t('Γκαράζ'))}${btn('minis', t('Μίνι παιχνίδια'))}${btn('trophies', t('Τρόπαια'))}${btn('settings', t('Ρυθμίσεις'))}</div>
+      ${goalLine(save, true)}<div class="lang">${btn('lang', LANGUAGES[otherLanguage()])}</div></div>`,
   },
 
   login: {
     keys: { KeyR: 'loginDone' },
     html: (_, { day, reward, rewards }) => {
       const today = Math.min(day, rewards.length) - 1;
-      const boxes = rewards.map((v, i) => `<div class="day ${i < today ? 'past' : i === today ? 'now' : 'next'}"><small>Μέρα ${i + 1}</small><b>${i < today ? '✔' : `● ${v}`}</b></div>`).join('');
-      return `<div class="panel menu" id="login"><h1>Δώρο ημέρας!</h1><div class="days">${boxes}</div>
-        <p class="streak">Μέρα ${day} στη σειρά · <em>● ${reward}</em></p><div class="row">${btn('loginDone', 'Πάρ\' το!')}</div></div>`;
+      const boxes = rewards.map((v, i) => `<div class="day ${i < today ? 'past' : i === today ? 'now' : 'next'}"><small>${t`Μέρα ${i + 1}`}</small><b>${i < today ? '✔' : `● ${v}`}</b></div>`).join('');
+      return `<div class="panel menu" id="login"><h1>${t('Δώρο ημέρας!')}</h1><div class="days">${boxes}</div>
+        <p class="streak">${t`Μέρα ${day} στη σειρά · ${`<em>● ${reward}</em>`}`}</p><div class="row">${btn('loginDone', t("Πάρ' το!"))}</div></div>`;
     },
   },
 
@@ -57,58 +58,58 @@ const SCREENS = {
     html: ({ save }) => {
       const st = save.stats, mg = save.minigames, got = Object.values(save.levels).reduce((n, l) => n + l.stars, 0);
       const rec = [
-        ['Απόσταση', `${(st.distance / 1000).toFixed(1)} χλμ`], ['Πίστες που έπαιξες', st.runs], ['Τερματισμοί', st.finishes],
+        ['Απόσταση', t`${(st.distance / 1000).toFixed(1)} χλμ`], ['Πίστες που έπαιξες', st.runs], ['Τερματισμοί', st.finishes],
         ['Εκρήξεις', st.explosions], ['Τούμπες', st.flips], ['Καλύτερη τούμπα', `×${st.bestFlip}`], ['Τέλειες προσγειώσεις', st.perfects],
         ['Νομίσματα', `● ${Math.floor(st.coinsEarned)}`], ['Αστέρια', `★ ${got}/${LEVEL_LIST.length * 3}`], ['Σειρά ημερών', save.meta.login.best],
-        ['Μακροβούτι', mg.longjump.best ? `${mg.longjump.best.toFixed(1)} μ` : '–'], ['Ακροβατικά', mg.stunt.best || '–'], ['Κυνήγι', mg.coinrush.bestCoins ? `● ${mg.coinrush.bestCoins}` : '–'],
-      ].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+        ['Μακροβούτι', mg.longjump.best ? t`${mg.longjump.best.toFixed(1)} μ` : '–'], ['Ακροβατικά', mg.stunt.best || '–'], ['Κυνήγι', mg.coinrush.bestCoins ? `● ${mg.coinrush.bestCoins}` : '–'],
+      ].map(([k, v]) => `<div><span>${t(k)}</span><b>${v}</b></div>`).join('');
       const done = ACHIEVEMENTS.filter(a => isDone(save, a)).length;
       const cards = ACHIEVEMENTS.map(a => {
         const ok = isDone(save, a), v = Math.min(a.goal, a.value(save));
-        const body = ok ? `<b>🏆 ${a.name}</b><span>+● ${a.reward}</span>`
-          : `<b>${a.name}</b><span>${a.desc}</span><i class="pbar"><i style="width:${(v / a.goal) * 100}%"></i></i>`;
-        return btn('noop', body, { cls: `card ach${ok ? ' done' : ''}`, hint: ok ? a.desc : `${a.desc} (${Math.floor(v)}/${a.goal})` });
+        const body = ok ? `<b>🏆 ${t(a.name)}</b><span>+● ${a.reward}</span>`
+          : `<b>${t(a.name)}</b><span>${t(a.desc)}</span><i class="pbar"><i style="width:${(v / a.goal) * 100}%"></i></i>`;
+        return btn('noop', body, { cls: `card ach${ok ? ' done' : ''}`, hint: ok ? t(a.desc) : `${t(a.desc)} (${Math.floor(v)}/${a.goal})` });
       }).join('');
-      return `<div class="panel menu" id="trophies"><h2>Τρόπαια ${done}/${ACHIEVEMENTS.length}</h2>
+      return `<div class="panel menu" id="trophies"><h2>${t`Τρόπαια ${done}/${ACHIEVEMENTS.length}`}</h2>
         <div class="tcols"><div class="records">${rec}</div><div class="grid achs scroll">${cards}</div></div>
-        <div class="gfoot">${btn('title', 'Πίσω')}<p class="hint">&nbsp;</p></div></div>`;
+        <div class="gfoot">${btn('title', t('Πίσω'))}<p class="hint">&nbsp;</p></div></div>`;
     },
   },
 
   minis: {
     back: 'title',
-    html: ({ save }) => `<div class="panel menu" id="minis"><h2>Μίνι παιχνίδια</h2><div class="grid minis">${MINIGAMES.map(m => {
+    html: ({ save }) => `<div class="panel menu" id="minis"><h2>${t('Μίνι παιχνίδια')}</h2><div class="grid minis">${MINIGAMES.map(m => {
       const lock = m.locked?.(save);
-      return btn('mini', `<b>${m.name}</b><span>${lock ? `🔒 ${lock}` : m.best(save)}</span>`, { arg: m.id, disabled: !!lock, cls: 'card', hint: m.hint });
-    }).join('')}</div><p class="hint">&nbsp;</p><div class="row">${btn('title', 'Πίσω')}</div></div>`,
+      return btn('mini', `<b>${t(m.name)}</b><span>${lock ? `🔒 ${lock}` : m.best(save)}</span>`, { arg: m.id, disabled: !!lock, cls: 'card', hint: t(m.hint) });
+    }).join('')}</div><p class="hint">&nbsp;</p><div class="row">${btn('title', t('Πίσω'))}</div></div>`,
   },
 
   ghosts: {
     back: 'minis',
     html: ({ save }) => {
       const cells = LEVEL_LIST.filter(l => save.minigames.ghosts[l.id]).map(l =>
-        btn('ghostRace', `<b>${l.id}</b><span>${fmt(save.minigames.ghosts[l.id].time)}</span>`, { arg: l.id, cls: 'card lvl', hint: l.name }));
-      return `<div class="panel menu"><h2>Διάλεξε πίστα</h2><div class="grid lvls scroll">${cells.join('')}</div>
-        <p class="hint">&nbsp;</p><div class="row">${btn('minis', 'Πίσω')}</div></div>`;
+        btn('ghostRace', `<b>${l.id}</b><span>${fmt(save.minigames.ghosts[l.id].time)}</span>`, { arg: l.id, cls: 'card lvl', hint: t(l.name) }));
+      return `<div class="panel menu"><h2>${t('Διάλεξε πίστα')}</h2><div class="grid lvls scroll">${cells.join('')}</div>
+        <p class="hint">&nbsp;</p><div class="row">${btn('minis', t('Πίσω'))}</div></div>`;
     },
   },
 
   miniresults: {
     back: 'minis', keys: { KeyR: 'miniAgain' },
     html: ({ save }, { res, total }) => `<div class="panel menu" id="finished"><h1>${res.title}</h1>
-      <p id="results">${res.lines.join('<br>')}${res.record ? '<br><em>Νέο ρεκόρ!</em>' : ''}<br>Κέρδισες <em>● ${res.earned}</em> · Σύνολο ● ${total}</p>
-      ${goalLine(save)}<div class="row">${btn('miniAgain', 'Ξανά')}${btn('minis', 'Μενού')}</div></div>`,
+      <p id="results">${res.lines.join('<br>')}${res.record ? `<br><em>${t('Νέο ρεκόρ!')}</em>` : ''}<br>${t`Κέρδισες ${`<em>● ${res.earned}</em>`} · Σύνολο ● ${total}`}</p>
+      ${goalLine(save)}<div class="row">${btn('miniAgain', t('Ξανά'))}${btn('minis', t('Μενού'))}</div></div>`,
     first: () => 'miniAgain',
   },
 
   worlds: {
     back: 'title',
-    html: ({ save }) => `<div class="panel menu"><h2>Διάλεξε κόσμο</h2><div class="grid cards">${WORLDS.map(w => {
+    html: ({ save }) => `<div class="panel menu"><h2>${t('Διάλεξε κόσμο')}</h2><div class="grid cards">${WORLDS.map(w => {
       const open = worldOpen(save, w.id), has = worldLevels(w.id).length > 0;
       const { got, max } = worldStars(save, w.id);
-      const info = open ? `★ ${got}/${max}` : has ? '🔒' : 'Σύντομα';
-      return btn('world', `${thumb(w.id)}<b>${w.name}</b><span>${info}</span>`, { arg: w.id, disabled: !open, cls: 'card' });
-    }).join('')}</div><div class="row">${btn('title', 'Πίσω')}${btn('codes', 'Κωδικός πίστας')}</div></div>`,
+      const info = open ? `★ ${got}/${max}` : has ? '🔒' : t('Σύντομα');
+      return btn('world', `${thumb(w.id)}<b>${t(w.name)}</b><span>${info}</span>`, { arg: w.id, disabled: !open, cls: 'card' });
+    }).join('')}</div><div class="row">${btn('title', t('Πίσω'))}${btn('codes', t('Κωδικός πίστας'))}</div></div>`,
     after: root => root.querySelectorAll('.thumb').forEach(cv => drawThumb(cv, PALETTES[cv.dataset.world])),
   },
 
@@ -117,13 +118,13 @@ const SCREENS = {
     html: ({ save }, { code = '', msg = '', ok = false }) => {
       const boxes = [0, 1, 2, 3].map(i => `<i class="digit${i === code.length ? ' cur' : ''}">${code[i] ?? ''}</i>`).join('');
       const keys = [...'123456789'].map(d => btn('digit', d, { arg: d, cls: 'key' })).join('') +
-        btn('codeDel', '⌫', { cls: 'key', hint: 'Σβήσιμο' }) + btn('digit', '0', { arg: '0', cls: 'key' }) + btn('codeOk', 'OK', { cls: 'key', disabled: code.length < 4 });
+        btn('codeDel', '⌫', { cls: 'key', hint: t('Σβήσιμο') }) + btn('digit', '0', { arg: '0', cls: 'key' }) + btn('codeOk', 'OK', { cls: 'key', disabled: code.length < 4 });
       const known = LEVEL_LIST.slice(1).filter(l => isUnlocked(save, l.id)).map(l => `<span><b>${l.id}</b> ${levelCode(l.id)}</span>`).join('');
-      return `<div class="panel menu" id="codes"><h2>Κωδικός πίστας</h2>
-        <div class="ccols"><div><div class="digits">${boxes}</div><p class="tip${ok ? '' : ' far'}">${msg || 'Γράψε τον κωδικό μιας πίστας: ανοίγει αυτή και όλες πριν από αυτή.'}</p>
+      return `<div class="panel menu" id="codes"><h2>${t('Κωδικός πίστας')}</h2>
+        <div class="ccols"><div><div class="digits">${boxes}</div><p class="tip${ok ? '' : ' far'}">${msg || t('Γράψε τον κωδικό μιας πίστας: ανοίγει αυτή και όλες πριν από αυτή.')}</p>
         <div class="keypad">${keys}</div></div>
-        <div><p class="sub">Οι κωδικοί σου</p><div class="known scroll">${known || '<span>Τερμάτισε πίστες για να πάρεις κωδικούς.</span>'}</div></div></div>
-        <div class="row">${btn('worlds', 'Πίσω')}</div></div>`;
+        <div><p class="sub">${t('Οι κωδικοί σου')}</p><div class="known scroll">${known || `<span>${t('Τερμάτισε πίστες για να πάρεις κωδικούς.')}</span>`}</div></div></div>
+        <div class="row">${btn('worlds', t('Πίσω'))}</div></div>`;
     },
     first: () => 'digit',
   },
@@ -138,11 +139,11 @@ const SCREENS = {
         const info = open ? `<span class="st">${stars(rec?.stars ?? 0)}</span><span>${rec?.bestTime ? fmt(rec.bestTime) : '–'}</span>` : '<span>🔒</span>';
         const icons = [needs.engine && `⚙${needs.engine}`, needs.grip && `◎${needs.grip}`, needs.suspension && `⇕${needs.suspension}`].filter(Boolean).join(' ');
         const badge = icons ? `<em class="need${missing ? ' miss' : ''}">${icons}</em>` : '';
-        const hint = icons ? `${l.name} · θέλει ${needText(needs)} στο ${CARS[GATE_CAR].name}${missing ? ' (δεν το έχεις ακόμα)' : ' ✔'}` : l.name;
+        const hint = icons ? t`${t(l.name)} · θέλει ${needText(needs)} στο ${t(CARS[GATE_CAR].name)}` + (missing ? t(' (δεν το έχεις ακόμα)') : ' ✔') : t(l.name);
         return btn('level', `<b>${n}</b>${badge}${info}`, { arg: l.id, disabled: !open, cls: 'card lvl', hint });
       });
-      return `<div class="panel menu"><h2>${w.name}</h2><div class="grid lvls">${cells.join('')}</div>
-        <p class="hint">&nbsp;</p><div class="row">${btn('worlds', 'Πίσω')}${btn('garage', 'Γκαράζ')}</div></div>`;
+      return `<div class="panel menu"><h2>${t(w.name)}</h2><div class="grid lvls">${cells.join('')}</div>
+        <p class="hint">&nbsp;</p><div class="row">${btn('worlds', t('Πίσω'))}${btn('garage', t('Γκαράζ'))}</div></div>`;
     },
   },
 
@@ -155,43 +156,45 @@ const SCREENS = {
 
   paused: {
     back: 'resume', keys: { KeyP: 'resume' },
-    html: (_, { mini }) => `<div class="panel menu"><h1>Παύση</h1><div class="col">
-      ${btn('resume', 'Συνέχεια')}${btn(mini ? 'miniAgain' : 'again', 'Ξανά')}${mini ? btn('minis', 'Μίνι παιχνίδια') : btn('levels', 'Πίστες')}${btn('settings', 'Ρυθμίσεις')}${btn('title', 'Μενού')}</div></div>`,
+    html: (_, { mini, hasFlag }) => `<div class="panel menu" id="paused"><h1>${t('Παύση')}</h1><div class="col">
+      ${btn('resume', t('Συνέχεια'))}${hasFlag ? btn('checkpoint', t('Από τη σημαία')) + btn('again', t('Από την αρχή')) : btn(mini ? 'miniAgain' : 'again', t('Ξανά'))}${mini ? btn('minis', t('Μίνι παιχνίδια')) : btn('levels', t('Πίστες'))}${btn('settings', t('Ρυθμίσεις'))}${btn('title', t('Μενού'))}</div></div>`,
   },
 
   results: {
     back: 'levels', keys: { KeyR: 'again', KeyN: 'next' },
-    html: ({ save }, { r, rec, hasNext, total, nextId }) => `<div class="panel menu" id="finished"><h1>Τερματισμός!</h1>
+    html: ({ save }, { r, rec, hasNext, total, nextId }) => `<div class="panel menu" id="finished"><h1>${t('Τερματισμός!')}</h1>
       <div id="stars">${[0, 1, 2].map(i => `<span class="${i < r.stars ? 'on' : 'off'}" style="animation-delay:${0.3 + i * 0.4}s">★</span>`).join('')}</div>
-      <p id="results">Χρόνος ${fmt(r.time)} (στόχος ${fmt(r.targetTime)})${rec.newBestTime ? ' <em>Νέο ρεκόρ!</em>' : ''}<br>
-        Νομίσματα ${r.collected}/${r.total} · Μπόνους +${r.bonus}<br>
-        Κέρδισες <em>● ${rec.earned}</em> · Σύνολο ● ${total}</p>
-      ${nextId ? `<p class="code">Κωδικός για την πίστα ${nextId}: <b>${levelCode(nextId)}</b></p>` : ''}
+      <p id="results">${t`Χρόνος ${fmt(r.time)} (στόχος ${fmt(r.targetTime)})`}${rec.newBestTime ? ` <em>${t('Νέο ρεκόρ!')}</em>` : ''}<br>
+        ${t`Νομίσματα ${r.collected}/${r.total} · Μπόνους +${r.bonus}`}<br>
+        ${t`Κέρδισες ${`<em>● ${rec.earned}</em>`} · Σύνολο ● ${total}`}</p>
+      ${nextId ? `<p class="code">${t`Κωδικός για την πίστα ${nextId}: ${`<b>${levelCode(nextId)}</b>`}`}</p>` : ''}
       ${goalLine(save)}
-      <div class="row">${btn('again', 'Ξανά')}${btn('levels', 'Πίστες')}${btn('next', 'Επόμενη', { disabled: !hasNext })}</div></div>`,
+      <div class="row">${btn('again', t('Ξανά'))}${btn('levels', t('Πίστες'))}${btn('next', t('Επόμενη'), { disabled: !hasNext })}</div></div>`,
     first: ({ hasNext }) => (hasNext ? 'next' : 'again'),
   },
 
   lost: {
-    back: 'levels', keys: { KeyC: 'checkpoint' },
-    html: (_, { hasCheckpoint, advice }) => `<div class="panel menu" id="lost"><h1>Έχασες!</h1>${advice ? `<p class="tip">${advice.text}</p>` : ''}<div class="row">
-      ${btn('again', 'Ξανά <small>(Enter)</small>')}${hasCheckpoint ? btn('checkpoint', 'Από τη σημαία <small>(C)</small>') : ''}${advice?.garage ? btn('garage', 'Γκαράζ') : btn('levels', 'Πίστες')}</div></div>`,
+    // The first button is the one Enter presses: go on from the last flag if one was reached.
+    back: 'levels', keys: { KeyR: 'checkpoint', KeyC: 'checkpoint' },
+    html: (_, { hasFlag, advice }) => `<div class="panel menu" id="lost"><h1>${t('Έχασες!')}</h1>${advice ? `<p class="tip">${advice.text}</p>` : ''}<div class="row">
+      ${hasFlag ? btn('checkpoint', `${t('Από τη σημαία')} <small>(Enter)</small>`) + btn('again', t('Από την αρχή')) : btn('again', `${t('Ξανά')} <small>(Enter)</small>`)}${advice?.garage ? btn('garage', t('Γκαράζ')) : btn('levels', t('Πίστες'))}</div></div>`,
   },
 
   settings: {
     back: 'closeSettings',
     html: ({ save, confirm }) => {
       const s = save.settings;
-      const rows = VOLUMES.map(([key, label]) => `<div class="setting"><span>${label}</span>
+      const rows = VOLUMES.map(([key, label]) => `<div class="setting"><span>${t(label)}</span>
         ${btn('vol', '−', { arg: `${key}:-1`, cls: 'step' })}<span class="bar">${Array.from({ length: 10 }, (_, i) => `<i${i < Math.round(s[key] * 10) ? ' class="on"' : ''}></i>`).join('')}</span>
         ${btn('vol', '+', { arg: `${key}:1`, cls: 'step' })}<span class="pct">${pct(s[key])}</span></div>`).join('');
       const danger = confirm
-        ? `<span class="ask">Σίγουρα;</span> ${btn('wipe', 'Ναι, διαγραφή')}${btn('wipeNo', 'Όχι')}`
-        : btn('wipeAsk', 'Διαγραφή προόδου');
-      return `<div class="panel menu"><h2>Ρυθμίσεις</h2>${rows}
-        <div class="setting"><span>Σίγαση</span>${btn('mute', s.muted ? 'Ναι' : 'Όχι')}</div>
-        ${fullscreen.supported() ? `<div class="setting"><span>Πλήρης οθόνη</span>${btn('fullscreen', fullscreen.active() ? 'Ναι' : 'Όχι')}</div>` : ''}
-        <div class="row">${danger}</div><div class="row">${btn('closeSettings', 'Πίσω')}</div></div>`;
+        ? `<span class="ask">${t('Σίγουρα;')}</span> ${btn('wipe', t('Ναι, διαγραφή'))}${btn('wipeNo', t('Όχι'))}`
+        : btn('wipeAsk', t('Διαγραφή προόδου'));
+      return `<div class="panel menu"><h2>${t('Ρυθμίσεις')}</h2>${rows}
+        <div class="setting"><span>${t('Σίγαση')}</span>${btn('mute', t(s.muted ? 'Ναι' : 'Όχι'))}</div>
+        <div class="setting"><span>${t('Γλώσσα')}${language() === 'en' ? '' : ' / Language'}</span>${btn('lang', LANGUAGES[language()])}</div>
+        ${fullscreen.supported() ? `<div class="setting"><span>${t('Πλήρης οθόνη')}</span>${btn('fullscreen', t(fullscreen.active() ? 'Ναι' : 'Όχι'))}</div>` : ''}
+        <div class="row">${danger}</div><div class="row">${btn('closeSettings', t('Πίσω'))}</div></div>`;
     },
   },
 };
