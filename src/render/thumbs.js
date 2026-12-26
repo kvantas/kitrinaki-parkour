@@ -2,7 +2,7 @@
 
 import { sceneFor, drawParallax } from './parallax.js';
 import { makeCanvas } from './sprites.js';
-import { W, H } from './pixels.js';
+import { BASE_W, H } from './pixels.js';
 
 const CUT = { x: 150, y: 62, ground: 9 };   // place of the cut-out on the screen, px of ground
 // Camera position (m) that shows the landmark of each scene, and px the cut-out moves up.
@@ -21,7 +21,7 @@ export function drawThumb(canvas, pal) {
 }
 
 function picture(pal, w, h) {
-  const [camX, up] = VIEW[pal.scene], full = makeCanvas(W, H), out = makeCanvas(w, h), g = out.getContext('2d');
+  const [camX, up] = VIEW[pal.scene], full = makeCanvas(BASE_W, H), out = makeCanvas(w, h), g = out.getContext('2d');
   drawParallax(full.getContext('2d'), sceneFor(pal), camX, 0, 0, 3);
   g.drawImage(full, -CUT.x, up - CUT.y);
   const y = h - CUT.ground;

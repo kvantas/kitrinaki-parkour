@@ -20,11 +20,11 @@ body {
   align-items: center;
   justify-content: center;
   height: 100dvh;
-  /* keep the stage out of notches and rounded corners */
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 #stage { position: relative; }
+/* Everything over the picture stays out of notches and rounded corners. */
+#ui { position: absolute; inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 
 #game {
   display: block;

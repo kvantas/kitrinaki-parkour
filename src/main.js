@@ -11,6 +11,7 @@ import { recordResult, isUnlocked, worldOf } from './game/progress.js';
 import { render } from './render/renderer.js';
 import { Fx } from './render/fx.js';
 import { Hud } from './render/hud.js';
+import { BASE_W, MAX_W } from './render/pixels.js';
 import { withIcons } from './render/icons.js';
 import { groundAt } from './game/terrain.js';
 import { CARS, CAR_LIST } from './cars/specs.js';
@@ -24,7 +25,7 @@ import { LEVELS, nextLevelId } from './levels/index.js';
 import { Menus, fmt } from './ui/menus.js';
 import * as garage from './ui/garage.js';
 import * as fullscreen from './ui/fullscreen.js';
-import { fitScale, needsRotate } from './ui/layout.js';
+import { fitScale, needsRotate, viewWidth } from './ui/layout.js';
 import { setupPedals, detectTouch } from './ui/touch.js';
 import { Tutorial, hintText, wantsTutorial } from './game/tutorial.js';
 import { gateTip, gateAdvice, landingAdvice, contraptionTip } from './game/needs.js';
@@ -297,18 +298,22 @@ function act(name, arg) {
   }
 }
 
-// Scale the canvas to the visible viewport (inside the safe-area padding) and the UI font with it.
+// Scale the canvas to the visible viewport and the UI font with it. The picture goes under a phone's notch;
+// #ui and the in-game display stay inside the safe area.
+let hudInset = [0, 0];
 function resize() {
-  const vv = window.visualViewport, cs = getComputedStyle(document.body);
-  const pad = side => parseFloat(cs[`padding${side}`]) || 0;
-  const w = (vv?.width ?? innerWidth) - pad('Left') - pad('Right');
-  const h = (vv?.height ?? innerHeight) - pad('Top') - pad('Bottom');
-  const scale = fitScale(w, h, canvas.width, canvas.height);
+  const vv = window.visualViewport, safe = getComputedStyle($('ui'));
+  const pad = side => parseFloat(safe[side]) || 0;
+  const w = vv?.width ?? innerWidth;
+  const h = vv?.height ?? innerHeight;
+  const scale = fitScale(w, h, BASE_W, canvas.height), width = viewWidth(w, scale, BASE_W, MAX_W);
+  if (canvas.width !== width) canvas.width = width;   // setting it clears the picture
+  hudInset = [pad('left'), pad('right')].map(px => Math.ceil(px / scale));
   canvas.style.width = `${canvas.width * scale}px`;
   canvas.style.height = `${canvas.height * scale}px`;
   stage.style.fontSize = `${scale * 6}px`;
   document.body.style.height = vv ? `${vv.height}px` : '';
-  if (touch) menus.fit({ w, h });
+  if (touch) menus.fit({ w: w - pad('left') - pad('right'), h: h - pad('top') - pad('bottom') });
   checkOrientation();
 }
 
@@ -418,7 +423,7 @@ function frame(now) {
       if (!p.shown) hud.popup(p.text, p.coins);
       p.shown = true;
     }
-    if (HUD_MODES.has(mode)) hud.draw(ctx, run, hudData(), frozen ? 0 : realDt);
+    if (HUD_MODES.has(mode)) hud.draw(ctx, run, hudData(), frozen ? 0 : realDt, hudInset);
     if (mode === 'play' && (mini ? mini.done : run.state === 'lost' || run.resultsReady)) mini ? finishMini() : finishRun();
   }
   requestAnimationFrame(frame);

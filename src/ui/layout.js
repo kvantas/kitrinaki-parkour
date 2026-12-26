@@ -9,6 +9,10 @@ export function fitScale(availW, availH, canvasW, canvasH, minFill = 0.85) {
   return whole >= 1 && whole >= fit * minFill ? whole : fit;
 }
 
+// Width of the picture in canvas pixels: a screen wider than 16:9 shows more of the track instead of
+// bars at the sides. Even, because the camera is at its middle; rounded up, so no thin bar is left.
+export const viewWidth = (availW, scale, min, max) => Math.max(min, Math.min(max, Math.ceil(availW / scale / 2 - 0.01) * 2));
+
 // How much a menu panel can grow (never shrink) to fill the screen, leaving room for its border and shadow.
 export function panelZoom(panelW, panelH, availW, availH, max = 1.8) {
   const fit = Math.min(availW * 0.95 / panelW, availH * 0.94 / panelH);

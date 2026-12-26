@@ -137,9 +137,9 @@ function surfacePattern(ctx, name, frame) {
   return surfacePatterns[key] ??= ctx.createPattern(buildTile(LOOKS[name], frame), 'repeat');
 }
 
-const tops = new Float32Array(384);
-const surfs = new Array(384);
-const hcol = new Float32Array(384);   // hash of each column's world x, once per frame
+let tops = new Float32Array(0);       // y of the ground's top per screen column; as long as the picture is wide
+let surfs = [];
+let hcol = new Float32Array(0);       // hash of each column's world x, once per frame
 const origin = new DOMMatrix();       // reused pattern transform
 const groundLines = new WeakMap();    // terrain → its 'ground' polylines
 
@@ -149,6 +149,7 @@ export function drawGround(ctx, run, pal, view, t = 0, buried = null) {
   const { W, H, camPxX, camPxY } = view;
   const { ground, grass } = pal;
   const frame = Math.floor(t * 4) % 3;
+  if (tops.length !== W) { tops = new Float32Array(W); surfs = new Array(W); hcol = new Float32Array(W); }
   tops.fill(Infinity);
 
   // Screen y and surface of the ground in every column (min over all ground lines).

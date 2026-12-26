@@ -3,7 +3,7 @@
 
 import { groundAt } from '../game/terrain.js';
 import { paletteFor } from './palettes.js';
-import { COUNTER } from './hud.js';
+import { counterAt } from './hud.js';
 import { loopDepth } from './loops.js';
 import { Shake } from './shake.js';
 
@@ -365,7 +365,7 @@ export class Fx {
         ctx.fillRect(x - (w >> 1), y - (h >> 1), w, h);
       } else if (p.kind === 'fly') {   // from where the coin was to the counter, faster and faster
         p.from ??= [x, y];
-        const k = f * f, cx = Math.round(p.from[0] + (COUNTER.x - p.from[0]) * k), cy = Math.round(p.from[1] + (COUNTER.y - p.from[1]) * k - Math.sin(f * Math.PI) * 14);
+        const k = f * f, to = counterAt(view.W), cx = Math.round(p.from[0] + (to[0] - p.from[0]) * k), cy = Math.round(p.from[1] + (to[1] - p.from[1]) * k - Math.sin(f * Math.PI) * 14);
         ctx.globalAlpha = 1;
         ctx.fillStyle = '#a86a00'; ctx.fillRect(cx - 2, cy - 3, 5, 7); ctx.fillRect(cx - 3, cy - 2, 7, 5);
         ctx.fillStyle = '#ffd21f'; ctx.fillRect(cx - 2, cy - 2, 5, 5); ctx.fillStyle = '#fff08a'; ctx.fillRect(cx - 1, cy - 2, 2, 2);

@@ -7,7 +7,7 @@
 
 import { groundAt } from '../game/terrain.js';
 import { makeCanvas } from './sprites.js';
-import { bayer, hexRgb, mod, noise } from './pixels.js';
+import { bayer, hexRgb, mod, noise, sunSide } from './pixels.js';
 import { hash } from './hash.js';
 
 const PX = 16;
@@ -173,17 +173,15 @@ export function coinShift(terrain, coin) {
   return (coin.shift = shift);
 }
 
-const sunSide = (pal, view) => ((pal.sun?.x ?? 0) < view.W / 2 ? -1 : 1);
-
 export function drawLoops(ctx, run, pal, view) {
   // Building a picture takes a few hundredths of a second: one per frame from the start of the level
   // on, so they are all ready long before the car gets there.
   const waiting = shapesOf(run.terrain).find(s => !pictures.has(keyOf(s, pal.scene)));
-  if (waiting) pictureOf(waiting, pal.scene, sunSide(pal, view));
+  if (waiting) pictureOf(waiting, pal.scene, sunSide(pal));
   for (const shape of shapesOf(run.terrain)) {
     const { loop: l } = shape, x = view.sx(l.x), y = view.sy(l.y - l.r), reach = (l.r + 8) * PX;
     if (x + reach < 0 || x - reach > view.W || y < 0 || y - 2 * reach > view.H) continue;
-    const p = pictureOf(shape, pal.scene, sunSide(pal, view));
+    const p = pictureOf(shape, pal.scene, sunSide(pal));
     ctx.drawImage(p.canvas, x - p.left, y - p.up);
   }
 }
@@ -195,7 +193,7 @@ export function drawLoopFront(ctx, run, pal, view, carX, carY, depth) {
   for (const shape of shapesOf(run.terrain)) {
     const { loop: l } = shape;
     if (Math.abs(run.car.chassis.x - l.x) > l.r + 8) continue;
-    const p = pictureOf(shape, pal.scene, sunSide(pal, view)), limit = depth - CAR_HALF;
+    const p = pictureOf(shape, pal.scene, sunSide(pal)), limit = depth - CAR_HALF;
     const ox = view.sx(l.x) - p.left, oy = view.sy(l.y - l.r) - p.up, x0 = Math.round(carX) - PATCH / 2, y0 = Math.round(carY) - PATCH / 2;
     patch ??= { canvas: makeCanvas(PATCH, PATCH), img: new ImageData(PATCH, PATCH) };
     const out = new Uint32Array(patch.img.data.buffer), from = new Uint32Array(p.color.buffer);

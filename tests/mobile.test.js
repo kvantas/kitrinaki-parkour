@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fitScale, needsRotate, inside, panelZoom } from '../src/ui/layout.js';
+import { fitScale, needsRotate, inside, panelZoom, viewWidth } from '../src/ui/layout.js';
 import { Tutorial, hintText, wantsTutorial, HINT_TIME, HINTS } from '../src/game/tutorial.js';
 import { Input } from '../src/core/input.js';
 import { setupPedals } from '../src/ui/touch.js';
@@ -15,6 +15,14 @@ test('fitScale: integer when it fills enough, fractional otherwise', () => {
   assert.equal(fitScale(800, 450, 384, 216), 2);                // 2.08 → 2
   assert.equal(fitScale(300, 200, 384, 216), 300 / 384);        // smaller than the canvas
   assert.equal(fitScale(0, 0, 384, 216), 1);
+});
+
+test('viewWidth: wider screens show more, 16:9 and narrower ones the standard picture', () => {
+  assert.equal(viewWidth(1920, 5, 384, 560), 384);
+  assert.equal(viewWidth(1024, 1024 / 384, 384, 560), 384);           // tablet, limited by its width
+  const scale = 330 / 216, w = viewWidth(740, scale, 384, 560);       // phone
+  assert.ok(w % 2 === 0 && w * scale >= 740 && (w - 2) * scale < 740, `${w}`);
+  assert.equal(viewWidth(3440, 5, 384, 560), 560);
 });
 
 test('panelZoom: a small panel fills the screen, a full one keeps its size', () => {

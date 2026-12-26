@@ -3,7 +3,10 @@
 import { makeCanvas } from './sprites.js';
 import { hash } from './hash.js';
 
-export const W = 384, H = 216;      // game canvas
+export const BASE_W = 384, MAX_W = 560, H = 216;   // game canvas: 16:9, or wider on a wider screen (layout.js viewWidth)
+export let W = BASE_W;                              // width of the picture being drawn
+export const setWidth = w => { W = w; };
+export const sunSide = pal => ((pal.sun?.x ?? 0) < BASE_W / 2 ? -1 : 1);   // where the light comes from
 export const TAU = Math.PI * 2;
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const mod = (a, n) => ((a % n) + n) % n;

@@ -13,7 +13,7 @@
 
 import { makeCanvas, shade } from './sprites.js';
 import { hash } from './hash.js';
-import { W, H, bayer, blob, hexRgb, mixRgb, mod, noise, pixelCanvas } from './pixels.js';
+import { BASE_W, MAX_W, W, H, bayer, blob, hexRgb, mixRgb, mod, noise, pixelCanvas, setWidth, sunSide } from './pixels.js';
 import { country } from './scenes/country.js';
 import { desert } from './scenes/desert.js';
 import { snow } from './scenes/snow.js';
@@ -30,7 +30,7 @@ function buildLayer(spec, pal) {
   const img = makeCanvas(P, h + head), g = img.getContext('2d');
   g.translate(0, head);
   const k = {
-    g, P, h, pal, sunDir: (pal.sun?.x ?? 0) < W / 2 ? -1 : 1,
+    g, P, h, pal, sunDir: sunSide(pal),
     pixels: fn => g.drawImage(pixelCanvas(P, h + head, (x, y) => fn(x, y - head)), 0, -head),
     wrap(draw) { for (const ox of [-P, 0, P]) { g.save(); g.translate(ox, 0); draw(); g.restore(); } },   // across the tile's edges
   };
@@ -44,7 +44,7 @@ function buildSky(pal) {
   const c0 = hexRgb(pal.sky[0]), c1 = hexRgb(pal.sky[1]);
   const steps = Array.from({ length: SKY_STEPS }, (_, i) => mixRgb(c0, c1, i / (SKY_STEPS - 1)));
   const sun = pal.sun, glow = sun && hexRgb(sun.glow), G = sun ? sun.r * 1.3 + 6 : 0;
-  const cv = pixelCanvas(W, H, (x, y) => {
+  const cv = pixelCanvas(MAX_W, H, (x, y) => {
     const t = y / (H - 1) * (SKY_STEPS - 1), band = Math.floor(t);
     let c = steps[Math.min(SKY_STEPS - 1, band + (t - band > bayer(x, y) ? 1 : 0))];
     if (sun) {
@@ -59,9 +59,9 @@ function buildSky(pal) {
     return c;
   }), g = cv.getContext('2d');
   if (pal.stars) {
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 131; i++) {   // the last 41 are in the part only wide screens show
       g.fillStyle = hash(i + 5) > 0.7 ? '#ffffff' : '#a9a0d8';
-      g.fillRect(Math.floor(hash(i) * W), Math.floor(hash(i + 400) * H * 0.7), 1, 1);
+      g.fillRect(Math.floor(i < 90 ? hash(i) * BASE_W : BASE_W + hash(i) * (MAX_W - BASE_W)), Math.floor(hash(i + 400) * H * 0.7), 1, 1);
     }
   }
   return cv;
@@ -84,7 +84,7 @@ const CLOUD_PERIOD = 900;
 function buildClouds(pal, { kind, count }) {
   if (!pal.cloud) return [];
   const [light, dim] = pal.cloud, bright = hexRgb(light)[1] > 190;
-  const tones = [dim, dim, light, shade(light, bright ? 0.6 : 0.14)], sunDir = (pal.sun?.x ?? 0) < W / 2 ? -1 : 1;
+  const tones = [dim, dim, light, shade(light, bright ? 0.6 : 0.14)], sunDir = sunSide(pal);
   return Array.from({ length: count }, (_, v) => {
     const r = i => hash(v * 97 + i * 13 + 5), big = v % 3 !== 0, bank = kind === 'bank';
     const w = bank ? 90 + Math.floor(r(1) * 90) : big ? 56 + Math.floor(r(1) * 40) : 24 + Math.floor(r(1) * 16);
@@ -112,6 +112,7 @@ export function sceneFor(pal) {
 // camX/camY in metres, t in seconds (moving parts), refY = camera height at the start.
 export function drawParallax(ctx, scene, camX, camY, refY, t) {
   const camPx = camX * 16;
+  setWidth(ctx.canvas.width);
   ctx.drawImage(scene.sky, 0, 0);
   if (scene.pal.stars) drawStars(ctx, t);
   for (const c of scene.clouds) ctx.drawImage(c.img, Math.round(mod(c.x - (camPx * 0.05 + t * 3) * c.speed, CLOUD_PERIOD) - 180), c.y);

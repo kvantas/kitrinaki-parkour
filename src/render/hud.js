@@ -4,7 +4,7 @@ import { drawLabel, textWidth } from './font.js';
 import { getSprites } from './sprites.js';
 import { hash } from './hash.js';
 
-export const COUNTER = { x: 166, y: 9 };       // where collected coins fly to
+export const counterAt = W => [W / 2 - 26, 9];   // where collected coins fly to
 const POPUP = { y: 52, rise: 14, life: 2.2, gap: 12 };
 const BAR = { w: 40, segments: 10 };
 
@@ -35,26 +35,27 @@ export class Hud {
 
   popup(text, coins) { this.popups.push({ text, coins, age: 0 }); }
 
+  // inset: px kept free at the [left, right] edge (a phone's notch)
   // d: { time (string or null), coins, total, bonus, info (replaces the coin counter), big, kmh, speedShare }
-  draw(ctx, run, d, dt) {
-    const { width: W } = ctx.canvas;
+  draw(ctx, run, d, dt, [left, right] = [0, 0]) {
+    const { width: W } = ctx.canvas, [cx, cy] = counterAt(W), edge = W - 6 - right;
     this.t += dt;
-    if (d.time !== null) { clock(ctx, 5, 5, run.time); drawLabel(ctx, d.time, 18, 6); }
+    if (d.time !== null) { clock(ctx, left + 5, 5, run.time); drawLabel(ctx, d.time, left + 18, 6); }
 
     if (d.info) drawLabel(ctx, d.info, W / 2, 6, { align: 0.5 });
     else {
       if (this.coins !== null && d.coins > this.coins) this.bump = this.t + 0.4;   // when the flying coin arrives
       this.coins = d.coins;
       const hop = Math.abs(this.t - this.bump) < 0.08 ? -2 : 0, all = d.total && d.coins >= d.total;
-      ctx.drawImage(getSprites(run.car.spec).coin[0], COUNTER.x - 6, COUNTER.y - 6 + hop);
-      const w = drawLabel(ctx, `${d.coins}/${d.total}`, COUNTER.x + 10, 6 + hop, { color: all ? '#7dff8a' : '#ffffff' });
-      if (d.bonus) drawLabel(ctx, `+${d.bonus}`, COUNTER.x + 16 + w, 6, { color: '#ffd21f' });
+      ctx.drawImage(getSprites(run.car.spec).coin[0], cx - 6, cy - 6 + hop);
+      const w = drawLabel(ctx, `${d.coins}/${d.total}`, cx + 10, 6 + hop, { color: all ? '#7dff8a' : '#ffffff' });
+      if (d.bonus) drawLabel(ctx, `+${d.bonus}`, cx + 16 + w, 6, { color: '#ffd21f' });
     }
 
     const unit = textWidth('km/h');
-    drawLabel(ctx, 'km/h', W - 6, 6, { align: 1, color: '#c8c0d8' });
-    drawLabel(ctx, d.kmh, W - 10 - unit, 6, { align: 1 });
-    speedBar(ctx, W - 6, 17, d.speedShare);
+    drawLabel(ctx, 'km/h', edge, 6, { align: 1, color: '#c8c0d8' });
+    drawLabel(ctx, d.kmh, edge - 4 - unit, 6, { align: 1 });
+    speedBar(ctx, edge, 17, d.speedShare);
 
     if (d.big) drawLabel(ctx, d.big, W / 2, 22, { align: 0.5, scale: 2, color: '#ffd21f' });
 
