@@ -1,0 +1,41 @@
+# Every push to main: run the tests, build the game and commit the one finished file to the
+# `release` branch. The web server pulls that branch, so it holds nothing but index.html.
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Commit dist/index.html to the release branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git fetch origin release:refs/remotes/origin/release; then
+            git worktree add -B release ../release origin/release
+          else
+            git worktree add --orphan -b release ../release
+          fi
+          cp dist/index.html ../release/
+          cd ../release
+          git add index.html
+          if git diff --cached --quiet; then echo 'Same build, nothing to release'; exit 0; fi
+          git commit -m "Build of ${GITHUB_SHA::7}"
+          git push origin release
