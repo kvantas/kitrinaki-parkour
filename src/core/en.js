@@ -14,6 +14,7 @@ export const EN = {
   '→/D γκάζι · ←/A φρένο · Esc παύση · M ήχος': '→/D gas · ←/A brake · Esc pause · M sound',
   'Δεξί πεντάλ γκάζι · Αριστερό φρένο': 'Right pedal gas · Left pedal brake',
   'Γύρισε τη συσκευή οριζόντια': 'Turn your device sideways',
+  'Για πλήρη οθόνη στο Safari: Κοινοποίηση → Προσθήκη στην οθόνη Αφετηρίας': 'For full screen in Safari: Share → Add to Home Screen',
 
   // ── daily gift, trophies ──
   'Δώρο ημέρας!': 'Daily gift!', 'Μέρα {0}': 'Day {0}', 'Μέρα {0} στη σειρά · {1}': 'Day {0} in a row · {1}', "Πάρ' το!": 'Take it!',

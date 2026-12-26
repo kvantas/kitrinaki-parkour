@@ -4,6 +4,9 @@ const el = () => document.documentElement;
 const current = () => document.fullscreenElement ?? document.webkitFullscreenElement ?? null;
 
 export const supported = () => typeof document !== 'undefined' && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+// iPhone Safari has no Fullscreen API; there the game fills the screen only when opened from the home screen.
+export const needsHomeScreen = () => !supported() && 'standalone' in navigator && !navigator.standalone;
+export const HOME_SCREEN_TIP = 'Για πλήρη οθόνη στο Safari: Κοινοποίηση → Προσθήκη στην οθόνη Αφετηρίας';
 export const active = () => !!current();
 
 export function toggle() {

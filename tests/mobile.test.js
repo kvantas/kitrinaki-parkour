@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fitScale, needsRotate, inside } from '../src/ui/layout.js';
+import { fitScale, needsRotate, inside, panelZoom } from '../src/ui/layout.js';
 import { Tutorial, hintText, wantsTutorial, HINT_TIME, HINTS } from '../src/game/tutorial.js';
 import { Input } from '../src/core/input.js';
+import { setupPedals } from '../src/ui/touch.js';
+import { readFileSync } from 'node:fs';
 
 const S = { time: 0, x: 4, speed: 0, airborne: false, airTime: 0, tilt: 1, coins: 0 };
 
@@ -13,6 +15,12 @@ test('fitScale: integer when it fills enough, fractional otherwise', () => {
   assert.equal(fitScale(800, 450, 384, 216), 2);                // 2.08 → 2
   assert.equal(fitScale(300, 200, 384, 216), 300 / 384);        // smaller than the canvas
   assert.equal(fitScale(0, 0, 384, 216), 1);
+});
+
+test('panelZoom: a small panel fills the screen, a full one keeps its size', () => {
+  assert.ok(Math.abs(panelZoom(400, 180, 740, 330) - 330 * 0.94 / 180) < 1e-9);
+  assert.equal(panelZoom(580, 325, 740, 330), 1);
+  assert.equal(panelZoom(100, 50, 740, 330), 1.8);
 });
 
 test('needsRotate / inside', () => {
@@ -51,4 +59,42 @@ test('tutorial: touch wording and only on an unfinished 1-1', () => {
   assert.ok(wantsTutorial('1-1', { levels: {} }));
   assert.ok(!wantsTutorial('1-1', { levels: { '1-1': { stars: 1 } } }));
   assert.ok(!wantsTutorial('1-2', { levels: {} }));
+});
+
+// A pedal on a page without a browser: `on` / `doc` hold the listeners by event type.
+function fakePedal() {
+  const on = {}, doc = {}, state = {};
+  const listen = to => ({ addEventListener: (type, fn, opts) => { to[type] = { fn, opts }; } });
+  const el = { ...listen(on), classList: { toggle() {} }, setPointerCapture() {}, contains: t => t === el };
+  const releaseAll = setupPedals({ gas: el }, state, listen(doc));
+  const press = pointerId => on.pointerdown.fn({ pointerId, preventDefault() {} });
+  return { on, doc, state, el, releaseAll, press };
+}
+
+test('a pedal does not stick: lost pointerup, or hidden while held', () => {
+  const p = fakePedal();
+  p.press(1);
+  p.doc.touchstart.fn({ touches: [{ target: p.el }, { target: {} }] });   // another finger elsewhere
+  assert.equal(p.state.gas, true);
+  p.doc.touchend.fn({ touches: [{ target: {} }] });                       // the pedal's finger is gone, no pointerup came
+  assert.equal(p.state.gas, false);
+
+  p.press(2);
+  p.releaseAll();                                                         // the level ended with the finger down
+  assert.equal(p.state.gas, false);
+  p.press(3);
+  p.on.pointerup.fn({ pointerId: 3 });
+  assert.equal(p.state.gas, false);
+});
+
+test('holding a pedal does not select text on iOS', () => {
+  const { on } = fakePedal();
+  let prevented = false;
+  on.touchstart.fn({ preventDefault() { prevented = true; } });
+  assert.ok(prevented);
+  assert.equal(on.touchstart.opts.passive, false);
+
+  const css = readFileSync(new URL('../css/style.css', import.meta.url), 'utf8');
+  const plain = css.match(/(?<!-)user-select: none/g).length;
+  assert.equal(css.match(/-webkit-user-select: none/g).length, plain);
 });

@@ -9,6 +9,12 @@ export function fitScale(availW, availH, canvasW, canvasH, minFill = 0.85) {
   return whole >= 1 && whole >= fit * minFill ? whole : fit;
 }
 
+// How much a menu panel can grow (never shrink) to fill the screen, leaving room for its border and shadow.
+export function panelZoom(panelW, panelH, availW, availH, max = 1.8) {
+  const fit = Math.min(availW * 0.95 / panelW, availH * 0.94 / panelH);
+  return fit > 1 ? Math.min(fit, max) : 1;
+}
+
 // Portrait on a touch device: the game asks for a landscape device.
 export const needsRotate = (touch, w, h) => touch && h > w;
 

@@ -8,6 +8,7 @@ import { withIcons } from '../render/icons.js';
 import { drawThumb } from '../render/thumbs.js';
 import * as garage from './garage.js';
 import * as fullscreen from './fullscreen.js';
+import { panelZoom } from './layout.js';
 import { WORLDS, worldLevels, worldStars, worldOpen, isUnlocked } from '../game/progress.js';
 import { LEVEL_LIST } from '../levels/index.js';
 import { MINIGAMES } from '../minigames/index.js';
@@ -194,6 +195,7 @@ export const SCREENS = {
         <div class="pair"><div class="setting"><span>${t('Σίγαση')}</span>${btn('mute', t(s.muted ? 'Ναι' : 'Όχι'))}</div>
         <div class="setting"><span>${t('Γλώσσα')}${language() === 'en' ? '' : ' / Language'}</span>${btn('lang', LANGUAGES[language()])}</div>
         ${fullscreen.supported() ? `<div class="setting"><span>${t('Πλήρης οθόνη')}</span>${btn('fullscreen', t(fullscreen.active() ? 'Ναι' : 'Όχι'))}</div>` : ''}</div>
+        ${fullscreen.needsHomeScreen() ? `<p class="tip">${t(fullscreen.HOME_SCREEN_TIP)}</p>` : ''}
         <div class="pair"><div class="row">${danger}</div><div class="row">${btn('closeSettings', t('Πίσω'))}</div></div></div>`;
     },
   },
@@ -247,6 +249,17 @@ export class Menus {
     const ctx = { save: this.save, confirm: this.data.confirm };
     this.root.innerHTML = withIcons(wallet + SCREENS[this.name].html(ctx, this.data));
     SCREENS[this.name].after?.(this.root, ctx, this.data);
+    this.fit();
+  }
+
+  // Touch screens: the panel grows past the stage, over the empty sides, until it fills `space`.
+  fit(space = this.space) {
+    this.space = space;
+    const panel = this.root.querySelector('.panel');
+    if (!panel || !space) return;
+    const wallet = this.root.querySelector('#menu > #wallet');
+    if (wallet) panel.append(wallet);   // a grown panel would cover it
+    panel.style.setProperty('--zoom', panelZoom(panel.offsetWidth, panel.offsetHeight, space.w, space.h));
   }
 
   items() { return [...this.root.querySelectorAll('[data-act]:not(:disabled)')]; }

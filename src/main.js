@@ -54,18 +54,14 @@ const setText = (el, text) => { if (el.textContent !== text) el.textContent = te
 // Touch: pedals, touch wording in the help line, no browser gestures or menus inside the game.
 let touch = false;
 const HELP = ['→/D γκάζι · ←/A φρένο · Esc παύση · M ήχος', 'Δεξί πεντάλ γκάζι · Αριστερό φρένο'];
-function releasePedals() {
-  input.touch.gas = input.touch.brake = false;
-  for (const el of document.querySelectorAll('.pedal.on')) el.classList.remove('on');
-}
 function setTouch() {
   touch = true;
   stage.classList.add('touch');
   document.body.classList.add('touch');
   helpEl.textContent = t(HELP[1]);
-  checkOrientation();
+  resize();
 }
-setupPedals({ gas: $('pedalGas'), brake: $('pedalBrake') }, input.touch);
+const releasePedals = setupPedals({ gas: $('pedalGas'), brake: $('pedalBrake') }, input.touch);
 document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('gesturestart', e => e.preventDefault());
 
@@ -81,6 +77,7 @@ function applyLanguage() {
   document.title = `${t('Κιτρινάκι')} Parkour`;
   helpEl.textContent = t(HELP[touch ? 1 : 0]);
   document.querySelector('#rotate p').textContent = t('Γύρισε τη συσκευή οριζόντια');
+  document.querySelector('#rotate small').textContent = fullscreen.needsHomeScreen() ? t(fullscreen.HOME_SCREEN_TIP) : '';
   $('pause').setAttribute('aria-label', t('Παύση'));
   showSound();
   showFs();
@@ -311,6 +308,7 @@ function resize() {
   canvas.style.height = `${canvas.height * scale}px`;
   stage.style.fontSize = `${scale * 6}px`;
   document.body.style.height = vv ? `${vv.height}px` : '';
+  if (touch) menus.fit({ w, h });
   checkOrientation();
 }
 

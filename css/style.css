@@ -10,6 +10,7 @@ html, body {
   color: #fff;
   font-family: "Trebuchet MS", system-ui, sans-serif;
   overflow: hidden;
+  -webkit-user-select: none; /* iOS Safari knows only the prefixed one */
   user-select: none;
   touch-action: none;
 }
@@ -46,7 +47,7 @@ body {
   position: absolute;
   left: 50%;
   top: 50%;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(var(--zoom, 1)); /* --zoom: Menus.fit */
   padding: 1em 2em;
   white-space: nowrap;
   text-align: center;
@@ -417,10 +418,14 @@ body.portrait.touch #rotate { display: flex; }
 .touch .menu button { min-height: 2.8em; font-size: 1em; }
 .touch .menu .logo { font-size: 2.4em; }
 .touch .menu h2 { margin-bottom: 0.3em; font-size: 1.2em; }
-.touch #title .row { grid-template-columns: 11em 11em; }
+.touch #title .row { grid-template-columns: repeat(4, 10.2em); }
+.touch #title .row .wide { grid-column: span 4; }
+.touch #title .row button { padding: 0.35em 0.3em; }
+.touch #title .lang { position: absolute; top: 0.6em; left: 0.8em; margin: 0; }
+.touch .panel #wallet { top: 0.5em; right: 0.9em; }
 .touch .col { display: grid; grid-template-columns: 11em 11em; }
 .touch .col button:first-child { grid-column: span 2; }
-.touch :is(#title, .col, #lost, #finished, #login) button { min-height: 3.4em; }
+.touch :is(#title .row, .col, #lost, #finished, #login) button { min-height: 3.4em; }
 .touch .cards { grid-template-columns: repeat(3, 10em); }
 .touch .lvls { grid-template-columns: repeat(auto-fill, 8.5em); max-width: 37em; }
 .touch .minis { grid-template-columns: repeat(2, 18em); }
@@ -440,23 +445,26 @@ body.portrait.touch #rotate { display: flex; }
 .touch #garage button.step { top: 0; height: 100%; margin: 0; width: 2.9em; min-width: 0; font-size: 0.9em; }
 .touch #garage button.step[data-act="carPrev"] { left: 0; }
 .touch #garage button.step[data-act="carNext"] { right: 0; }
-.touch :is(.stat, .desc) { font-size: 0.85em; }
+.touch :is(.stat, .desc) { font-size: 0.95em; }
+.touch .card span { font-size: 1em; }
+.touch #title .lang button { font-size: 0.95em; }
 .touch .up-row { margin: 0.25em 0; font-size: 1em; }
 .touch .up-row button { min-width: 6em; }
 
 .touch .records { width: 15em; font-size: 0.85em; line-height: 1.4; }
 .touch #trophies .achs { grid-template-columns: repeat(2, 12.5em); max-height: 16.5em; }
 .touch #trophies button { font-size: 0.9em; }
-.touch #trophies button.ach { font-size: 0.85em; }
+.touch #trophies button.ach { font-size: 0.95em; }
+.touch #trophies button.ach span { font-size: 1em; }
 
 .touch .keypad { grid-template-columns: repeat(3, 4.4em); }
 .touch .keypad button.key { font-size: 1em; }
 .touch .known { max-height: 15em; font-size: 0.9em; }
-.touch #codes p.tip { max-width: 17em; margin: 0.2em auto; font-size: 0.85em; }
+.touch #codes p.tip { max-width: 17em; margin: 0.2em auto; font-size: 0.95em; }
 
 .touch .day { font-size: 0.95em; }
 .touch .day small { font-size: 0.85em; }
-.touch #title .tip { font-size: 0.9em; }
+.touch #title .tip { font-size: 1em; }
 .touch #toasts div { font-size: 1.2em; }
-.touch #tip { top: 3.2em; font-size: 1.2em; }
+.touch #tip { top: 2.7em; font-size: 1.5em; }
 .touch #pause { top: 2.9em; right: 0.5em; min-width: 2.9em; min-height: 2.9em; font-size: 1.4em; }
