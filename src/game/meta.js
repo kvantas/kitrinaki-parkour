@@ -1,11 +1,11 @@
 // Meta rules: the daily login gift, achievements and the "what to buy next" hint.
 // Pure over the save object; the date is passed in (YYYYMMDD int), never read here.
 
-import { earn } from './progress.js';
+import { earn, powerBlock, WORLDS } from './progress.js';
 import { ACHIEVEMENTS } from './achievements.js';
 import { CAR_LIST } from '../cars/specs.js';
 import { UPGRADES } from '../cars/upgrades.js';
-import { carUnlocked, owns, nextUpgradePrice, upgradeLevel } from './shop.js';
+import { carUnlocked, owns, nextUpgradePrice, upgradeLevel, bestCar } from './shop.js';
 import { dateSeed } from '../minigames/daily.js';
 import { blockingNeed, NEED_NAMES, GATE_CAR } from './needs.js';
 import { CARS } from '../cars/specs.js';
@@ -44,15 +44,24 @@ export function checkAchievements(save) {
   return fresh;
 }
 
-// What to buy next: first the upgrade the next level's gate needs on the Κιτρινάκι, else the cheapest
-// upgrade of the selected car or unlocked car not owned yet.
-// → { label, price, short (coins missing, 0 = affordable), car, stat?, levelId? } or null.
+// What to buy next: first the upgrade the next level's gate needs on the Κιτρινάκι, then the cheapest way to the
+// power the next world asks for, else the cheapest upgrade of the selected car or unlocked car not owned yet.
+// → { label, price, short (coins missing, 0 = affordable), car, stat?, levelId?, world? } or null.
 export function nextGoal(save) {
   const block = blockingNeed(save);
   if (block) {
     const price = nextUpgradePrice(save, GATE_CAR, block.stat);
     const label = t`${t(NEED_NAMES[block.stat])} ${block.have + 1} (${t(CARS[GATE_CAR].name)}) για την πίστα ${block.levelId}`;
     return { label, price, car: GATE_CAR, stat: block.stat, levelId: block.levelId, short: Math.max(0, price - save.coins) };
+  }
+  const wall = powerBlock(save);
+  if (wall) {
+    const id = bestCar(save).id, car = CARS[id];
+    const ups = UPGRADES.filter(u => u.id !== 'magnet').map(u => ({ stat: u.id, name: u.name, price: nextUpgradePrice(save, id, u.id) })).filter(u => u.price !== null);
+    if (ups.length) {
+      const u = ups.reduce((a, b) => (b.price < a.price ? b : a));
+      return { label: t`${t(u.name)} ${upgradeLevel(save, id, u.stat) + 1} (${t(car.name)}) για τον κόσμο ${t(WORLDS[wall.world - 1].name)}`, price: u.price, car: id, stat: u.stat, world: wall.world, short: Math.max(0, u.price - save.coins) };
+    }
   }
   const car = CAR_LIST.find(c => c.id === save.cars.selected);
   const options = CAR_LIST.filter(c => carUnlocked(save, c.id) && !owns(save, c.id)).map(c => ({ label: t(c.name), price: c.price, car: c.id }));

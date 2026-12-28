@@ -12,7 +12,7 @@ import { drawObjects, interpolated } from './objects.js';
 import { drawBody, getSprites, onCar, wheelFrame } from './sprites.js';
 import { drawRopeFront } from './ropebridge.js';
 import { drawDebug } from './debugOverlay.js';
-import { drawMiniWorld } from './minigames.js';
+import { drawMiniWorld, drawMiniFront } from './minigames.js';
 
 export const PX_PER_M = 16;
 const GHOST_ALPHA = 0.45;
@@ -47,7 +47,7 @@ export function render(ctx, run, alpha, fx, mini = null) {
   drawObjects(ctx, run, view, alpha, fx.t, pal);
   drawFlags(ctx, run, sprites, view, fx.t);
   drawCoins(ctx, run, sprites, view, fx.t);
-  if (mini) drawMiniWorld(ctx, mini, view, fx.t);
+  if (mini) drawMiniWorld(ctx, mini, view, fx.t, alpha);
   fx.draw(ctx, view, 0);
   if (mini?.ghost) {
     ctx.globalAlpha = GHOST_ALPHA;
@@ -59,6 +59,7 @@ export function render(ctx, run, alpha, fx, mini = null) {
   drawRopeFront(ctx, run, view, alpha, pal, fx.t);
   if (onLoop) drawLoopFront(ctx, run, pal, view, carView.sx(at.x), carView.sy(at.y), onLoop.depth);
   fx.draw(ctx, view, 1);
+  if (mini) drawMiniFront(ctx, mini, view, fx.t);
   drawWeather(ctx, pal.weather, view, fx.t, 1, tops);
   if (scene.def.fore) drawForeground(ctx, scene.def.fore, tops, view);
 

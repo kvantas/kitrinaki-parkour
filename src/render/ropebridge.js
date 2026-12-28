@@ -115,9 +115,29 @@ const seen = (o, view) => {
   return view.sx(x + len + RAMP.after) > -30 && view.sx(x - RAMP.before) < view.W + 30;
 };
 
+// Snapped: the timbers tumble down and the ropes hang from their posts.
+function drawBroken(ctx, run, o, view, alpha, pal, t) {
+  const style = styleOf(pal), { x, len } = o.def;
+  for (const [m, side] of [[x, -1], [x + len, 1]]) {
+    const px = view.sx(m) + side * 3, py = view.sy(groundAt(run.terrain, m + side * 0.05).y);
+    post(ctx, style, px, py + NEAR, side, t);
+    for (const h of [RAIL, 2]) rope(ctx, style.rope, px, py - h, px - side * 9 + Math.round(2 * Math.sin(t * 3 + h)), py - h + 34);
+  }
+  for (const [i, body] of o.timbers.entries()) {
+    const b = interpolated(body, alpha), w = Math.round(body.userData.w * PX), y = view.sy(b.y);
+    if (y > view.H + 20) continue;
+    ctx.save();
+    ctx.translate(view.sx(b.x), y);
+    ctx.rotate(-b.angle);
+    rect(ctx, style.planks[0], -(w >> 1), -2, w, 5); rect(ctx, style.planks[1 + i % 3], -(w >> 1) + 1, -1, w - 2, 3); rect(ctx, style.top, -(w >> 1) + 1, -2, w - 2, 1);
+    ctx.restore();
+  }
+}
+
 // Behind the car: far posts and rail, the planked ramps and the deck.
 export function drawRopeBridge(ctx, run, o, view, alpha, pal, t) {
   if (!seen(o, view)) return;
+  if (o.broken) return drawBroken(ctx, run, o, view, alpha, pal, t);
   const style = styleOf(pal), { x, len } = o.def, knots = knotsOnScreen(o, view, alpha), ends = [knots[0], knots[knots.length - 1]];
   post(ctx, style, ends[0].x + FAR.x - 3, ends[0].y + FAR.y, -1, t); post(ctx, style, ends[1].x + FAR.x + 3, ends[1].y + FAR.y, 1, t + 1);
   rail(ctx, style, knots, FAR.x, FAR.y);
@@ -131,7 +151,7 @@ export function drawRopeBridge(ctx, run, o, view, alpha, pal, t) {
 // In front of the car: the near rail and posts.
 export function drawRopeFront(ctx, run, view, alpha, pal, t) {
   for (const o of run.objects) {
-    if (o.def.type !== 'rope' || !seen(o, view)) continue;
+    if (o.def.type !== 'rope' || o.broken || !seen(o, view)) continue;
     const style = styleOf(pal), knots = knotsOnScreen(o, view, alpha), a = knots[0], b = knots[knots.length - 1];
     rail(ctx, style, knots, 0, NEAR);
     post(ctx, style, a.x - 3, a.y + NEAR + 1, -1, t + 0.4); post(ctx, style, b.x + 3, b.y + NEAR + 1, 1, t + 1.6);

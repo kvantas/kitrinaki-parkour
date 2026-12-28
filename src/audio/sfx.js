@@ -54,6 +54,11 @@ export const SFX = {
     { kind: 'tone', type: 'triangle', freqs: [120], glide: 88, dur: 0.12, vol: 0.28 },
     { kind: 'tone', type: 'sawtooth', freqs: [310], glide: 240, dur: 0.1, vol: 0.025 },
   ],
+  snap: [    // the ropes of a rope bridge give way
+    { kind: 'noise', filter: 'highpass', from: 2600, to: 700, dur: 0.12, vol: 0.5 },
+    { kind: 'tone', type: 'sawtooth', freqs: [520], glide: 70, dur: 0.35, vol: 0.14 },
+    { kind: 'noise', filter: 'bandpass', from: 600, to: 200, q: 4, dur: 0.6, vol: 0.4, at: 0.08 },
+  ],
   sizzle: [
     { kind: 'noise', filter: 'highpass', from: 2500, to: 7000, dur: 1.1, vol: 0.28, at: 0.1 },
     { kind: 'noise', filter: 'bandpass', from: 300, to: 120, q: 3, dur: 0.8, vol: 0.35 },

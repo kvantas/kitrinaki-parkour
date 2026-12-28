@@ -30,7 +30,7 @@ export function applyUpgrades(spec, levels = {}) {
   const e = L('engine'), g = L('grip'), s = L('suspension'), a = L('air'), m = L('magnet');
   return {
     ...spec,
-    engine: { ...spec.engine, torque: spec.engine.torque * (1 + 0.08 * e), maxWheelSpeed: spec.engine.maxWheelSpeed * (1 + 0.05 * e) },
+    engine: { ...spec.engine, torque: spec.engine.torque * (1 + 0.1 * e), maxWheelSpeed: spec.engine.maxWheelSpeed * (1 + 0.06 * e) },
     grip: spec.grip + 0.06 * g,
     suspension: {
       ...spec.suspension,
@@ -44,6 +44,11 @@ export function applyUpgrades(spec, levels = {}) {
     magnet: (spec.magnet ?? 1) + 0.4 * m,
   };
 }
+
+// One number for how good a car is: what it is worth new plus one point for each upgrade level that helps it
+// drive (the magnet does not). Worlds ask for it (game/progress.js WORLD_POWER).
+export const MAX_POWER_UPGRADES = 4 * MAX_LEVEL;
+export const carPower = (car, levels = {}) => car.power + ['engine', 'grip', 'suspension', 'air'].reduce((n, k) => n + Math.min(MAX_LEVEL, levels[k] ?? 0), 0);
 
 // Rotational inertia about the centre of mass: chassis (by area) + wheels as point masses.
 export function carInertia(spec) {
@@ -72,7 +77,7 @@ export function carNumbers(spec) {
   };
 }
 
-const RANGES = { topSpeed: [8, 28], accel: [2.5, 7], grip: [0.5, 1.5], suspension: [12, 24], air: [0.5, 3] };
+const RANGES = { topSpeed: [10, 34], accel: [2.5, 10], grip: [0.7, 1.7], suspension: [12, 29], air: [0.3, 3] };
 export const STAT_NAMES = { topSpeed: 'Ταχύτητα', accel: 'Επιτάχυνση', grip: 'Κράτημα', suspension: 'Ανάρτηση', air: 'Αέρας' };
 
 // 0..1 per stat, for bars.

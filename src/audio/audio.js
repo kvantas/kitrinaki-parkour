@@ -82,6 +82,7 @@ export class GameAudio {
   }
 
   click() { this.sfx?.play('click'); }
+  fanfare() { this.sfx?.play('trick'); }
 
   // Per frame, after the physics steps: pass the drained run events.
   handle(events) {
@@ -99,7 +100,7 @@ export class GameAudio {
       } else if (e.type === 'creak') {     // one per timber: the harder the step, the louder and lower
         const now = this.ctx.currentTime;
         if (now - this.lastCreak > 0.07) { s.play('creak', Math.min(1, 0.35 + e.hard * 0.4), 1.25 - Math.min(0.5, e.hard * 0.2) + 0.1 * Math.sin(e.x * 3)); this.lastCreak = now; }
-      } else if (['flag', 'trick', 'explode', 'finish', 'boost', 'spring', 'piston', 'lift', 'click', 'hop'].includes(e.type)) {
+      } else if (['flag', 'trick', 'explode', 'finish', 'boost', 'spring', 'piston', 'lift', 'click', 'hop', 'snap'].includes(e.type)) {
         s.play(e.type, 1, e.type === 'finish' ? semitones(this.music.key) : 1);
         if (e.type === 'finish') this.stingUntil = this.ctx.currentTime + STING;
         if (e.type === 'explode' && e.cause === 'lava') s.play('sizzle');

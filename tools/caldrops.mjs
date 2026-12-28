@@ -27,7 +27,7 @@ function landing(height, up) {
 const samples = [];
 for (let o = 0; o <= MAX_LEVEL; o++) samples.push({ engine: o, grip: o, air: o }, { engine: o, grip: 5 - o, air: o });
 
-for (let level = 1; level <= 4; level++) {
+for (let level = 1; level <= MAX_LEVEL; level++) {
   const lo = limit(level - 1), hi = limit(level), mid = (lo + hi) / 2;
   let h = mid * mid / (2 * 9.81);
   // one correction: shift the height so the mean landing speed sits halfway between the limits

@@ -9,6 +9,8 @@ export const SURFACES = {
   sand: { friction: 0.8, roll: 0.1 },
   snow: { friction: 0.5, roll: 0.03 },
   ice: { friction: 0.15, roll: 0 },
+  oil: { friction: 0.15, roll: 0 },     // the city's ice: spilled oil
+  glass: { friction: 0.15, roll: 0 },   // the volcano's: smooth volcanic glass
   regolith: { friction: 0.85, roll: 0.02 },
   metal: { friction: 0.8, roll: 0 },
   wood: { friction: 0.9, roll: 0 },

@@ -4,7 +4,7 @@
 export const KEY = 'kitrinaki.save';
 export const BACKUP_KEY = 'kitrinaki.save.bak';
 const OLD_AUDIO_KEY = 'kitrinaki.audio'; // settings from before the save existed
-export const VERSION = 4;
+export const VERSION = 5;
 
 // MIGRATIONS[v](data) turns a version-v save into version v+1.
 export const MIGRATIONS = {
@@ -12,14 +12,18 @@ export const MIGRATIONS = {
   1: data => ({ ...data, minigames: defaultMinigames() }), // v2 adds the mini-games
   2: data => ({ ...data, meta: defaultMeta() }),                      // v3 adds login streak and achievements
   3: data => ({ ...data, codeUnlock: null }),                         // v4 adds level codes
+  4: data => ({ ...data, minigames: { ...data.minigames, ghosts: {} } }), // v5: every car drives differently, so old ghosts would crash
 };
 
 export const MAX_GHOSTS = 60;
 
 export const defaultMinigames = () => ({
   longjump: { best: 0 },
+  lava: { best: 0 },
+  bowling: { best: 0 },
+  medals: {}, // mini-game id → 1 bronze, 2 silver, 3 gold (minigames/medals.js)
   ghosts: {}, // levelId → { time, car, up: { engine, … }, inputs: [[step, gas, brake], …], track: its mark, see ghost.js }
-  coinrush: { bestCoins: 0, bestDistance: 0 },
+  coinrush: { best: 0, bestCoins: 0, bestDistance: 0 },
   stunt: { best: 0 },
   daily: { lastDone: 0 }, // date seed (YYYYMMDD) of the last completed challenge
 });
@@ -27,6 +31,8 @@ export const defaultMinigames = () => ({
 export const defaultMeta = () => ({
   login: { last: 0, streak: 0, best: 0 }, // last = date seed (YYYYMMDD) of the last claimed daily gift
   achievements: [],                        // ids of the achievements already paid
+  wheel: { last: 0, tickets: 0 },          // date seed of the last free spin; spins won (game/wheel.js)
+  missions: { next: 0, active: [] },       // game/missions.js
 });
 
 export function defaultSave() {
@@ -36,8 +42,8 @@ export function defaultSave() {
     levels: {},
     cars: { owned: ['kitrinaki'], selected: 'kitrinaki' },
     upgrades: {},
-    settings: { muted: false, master: 0.8, music: 0.6, sfx: 0.9, lang: 'el' },
-    stats: { runs: 0, finishes: 0, explosions: 0, flips: 0, coinsEarned: 0, distance: 0, perfects: 0, bestFlip: 0, frontFlips: 0, dailies: 0, minis: 0 },
+    settings: { muted: false, master: 0.8, music: 0.6, sfx: 0.9, lang: 'en' },
+    stats: { runs: 0, finishes: 0, explosions: 0, flips: 0, coinsEarned: 0, distance: 0, perfects: 0, bestFlip: 0, frontFlips: 0, dailies: 0, minis: 0, spins: 0, newStars: 0 },
     minigames: defaultMinigames(),
     meta: defaultMeta(),
     codeUnlock: null, // id of the furthest level opened with a code (it and every level before it are open)
@@ -77,6 +83,10 @@ function normalizeMinigames(raw) {
   const m = isObj(raw) ? raw : {};
   const sub = k => (isObj(m[k]) ? m[k] : {});
   d.longjump.best = num(sub('longjump').best, 0);
+  d.lava.best = int(sub('lava').best, 0);
+  d.bowling.best = int(sub('bowling').best, 0);
+  for (const [id, n] of Object.entries(sub('medals'))) if (Number.isInteger(n) && n > 0) d.medals[id] = Math.min(3, n);
+  d.coinrush.best = int(sub('coinrush').best, 0);
   d.coinrush.bestCoins = int(sub('coinrush').bestCoins, 0);
   d.coinrush.bestDistance = num(sub('coinrush').bestDistance, 0);
   d.stunt.best = int(sub('stunt').best, 0);
@@ -93,6 +103,9 @@ function normalizeMeta(raw) {
   d.login = { last: int(l.last, 0), streak: int(l.streak, 0), best: int(l.best, 0) };
   d.login.best = Math.max(d.login.best, d.login.streak);
   if (Array.isArray(m.achievements)) d.achievements = [...new Set(m.achievements.filter(a => typeof a === 'string'))];
+  const w = isObj(m.wheel) ? m.wheel : {}, ms = isObj(m.missions) ? m.missions : {};
+  d.wheel = { last: int(w.last, 0), tickets: int(w.tickets, 0) };
+  if (Array.isArray(ms.active)) d.missions = { next: int(ms.next, 0), active: ms.active.filter(a => isObj(a) && Number.isInteger(a.i) && a.i >= 0 && Number.isFinite(a.from)).slice(0, 3).map(({ i, from }) => ({ i, from })) };
   return d;
 }
 
@@ -125,7 +138,7 @@ export function normalize(raw) {
     master: num(s.master, d.settings.master, 0, 1),
     music: num(s.music, d.settings.music, 0, 1),
     sfx: num(s.sfx, d.settings.sfx, 0, 1),
-    lang: s.lang === 'en' ? 'en' : 'el',
+    lang: s.lang === 'el' ? 'el' : d.settings.lang,
   };
 
   const st = isObj(raw.stats) ? raw.stats : {};

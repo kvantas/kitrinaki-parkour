@@ -2,7 +2,7 @@
 // Pure functions; they change the save object and return { ok, reason? }.
 
 import { CARS } from '../cars/specs.js';
-import { UPGRADES, MAX_LEVEL, upgradePrice, applyUpgrades } from '../cars/upgrades.js';
+import { UPGRADES, MAX_LEVEL, upgradePrice, applyUpgrades, carPower } from '../cars/upgrades.js';
 
 const fail = reason => ({ ok: false, reason });
 
@@ -50,6 +50,11 @@ export function buyUpgrade(save, carId, stat) {
   save.upgrades[key(carId, stat)] = upgradeLevel(save, carId, stat) + 1;
   return { ok: true };
 }
+
+// Power (cars/upgrades.js) of a car with its bought upgrades, and of the best car in the garage → { id, power }.
+export const powerOf = (save, id) => carPower(CARS[id], upgradeLevels(save, id));
+export const bestCar = save => save.cars.owned.filter(id => CARS[id]).map(id => ({ id, power: powerOf(save, id) }))
+  .reduce((a, b) => (b.power > a.power ? b : a));
 
 // The spec to drive: a car (default: the selected one) with its bought upgrades.
 export function carSpecFor(save, id = save.cars.selected) {

@@ -12,7 +12,6 @@
 //                               (over a pit: above the higher edge). 0.3 ≤ h ≤ 8.
 //     checkpoints: [ x, ... ],  flags; losing afterwards restarts from the last one, from a standstill,
 //                               so leave room to gather speed (tests/flags.test.js drives from each)
-//     targetTime,               seconds for the third star
 //     finishX?                  finish line, default = end of the ground − 12 m
 //   }
 
@@ -23,7 +22,7 @@ const GATE_1 = jumpGate(1);
 const RAW = [
   {
     id: '1-1', name: 'Πρώτα βήματα',
-    start: { x: 0, y: 0 }, killY: -20, targetTime: 57,
+    start: { x: 0, y: 0 }, killY: -20,
     pieces: [
       { type: 'flat', len: 50 },
       { type: 'hill', len: 30, height: 1.5 },
@@ -73,7 +72,7 @@ const RAW = [
   },
   {
     id: '1-2', name: 'Λόφοι και σκαλιά',
-    start: { x: 0, y: 0 }, killY: -25, targetTime: 80,
+    start: { x: 0, y: 0 }, killY: -25,
     pieces: [
       { type: 'flat', len: 30 },
       { type: 'hill', len: 40, height: 2 },
@@ -138,7 +137,7 @@ const RAW = [
   },
   {
     id: '1-3', name: 'Ο μεγάλος κύκλος',
-    start: { x: 0, y: 0 }, killY: -30, targetTime: 80,
+    start: { x: 0, y: 0 }, killY: -30,
     pieces: [
       { type: 'flat', len: 40 },
       { type: 'kicker', len: 12, rise: 3.5 },
@@ -204,7 +203,7 @@ const RAW = [
   },
   {
     id: '1-4', name: 'Οι τραμπάλες',
-    start: { x: 0, y: 0 }, killY: -20, targetTime: 65,
+    start: { x: 0, y: 0 }, killY: -20,
     pieces: [
       { type: 'flat', len: 40 },
       { type: 'hill', len: 30, height: 2 },
@@ -257,7 +256,7 @@ const RAW = [
   },
   {
     id: '1-5', name: 'Η ξύλινη γέφυρα',
-    start: { x: 0, y: 0 }, killY: -20, targetTime: 55,
+    start: { x: 0, y: 0 }, killY: -20,
     pieces: [
       { type: 'flat', len: 50 },
       { type: 'hill', len: 30, height: 2 },
@@ -322,7 +321,7 @@ const RAW = [
   },
   {
     id: '1-6', name: 'Τούρμπο!',
-    start: { x: 0, y: 0 }, killY: -25, targetTime: 52,
+    start: { x: 0, y: 0 }, killY: -25,
     pieces: [
       { type: 'flat', len: 50 },
       { type: 'hill', len: 30, height: 1.5 },
@@ -376,7 +375,7 @@ const RAW = [
   },
   {
     id: '1-7', name: 'Διπλός κύκλος',
-    start: { x: 0, y: 0 }, killY: -25, targetTime: 60,
+    start: { x: 0, y: 0 }, killY: -25,
     pieces: [
       { type: 'flat', len: 30 },
       { type: 'hill', len: 30, height: 2 },
@@ -436,7 +435,7 @@ const RAW = [
   },
   {
     id: '1-8', name: 'Ο Βασιλιάς του Λιβαδιού',
-    start: { x: 0, y: 0 }, killY: -30, targetTime: 101,
+    start: { x: 0, y: 0 }, killY: -30,
     pieces: [
       { type: 'flat', len: 40 },
       { type: 'hill', len: 40, height: 2.5 },
@@ -517,19 +516,28 @@ const RAW = [
 ];
 
 // Big climbs that need an upgrade (levels/gates.js), inserted before each level's final straight:
-// level id → [need, level, targetTime].
+// level id → [need, level, surface?].
 const CLIMBS = {
-  '1-7': ['engine', 1, 100],
+  '1-7': ['engine', 1],
 };
-// Cliffs that need the suspension upgrade: [level, targetTime].
+// Cliffs that need the suspension upgrade: level.
 const CLIFFS = {
-  '1-5': [1, 76],
+  '1-5': 1,
 };
-// Rope bridges (levels/gates.js withRope): level id → [x, length, targetTime].
+// Rope bridges (levels/gates.js withRope): level id → [x, length].
 const ROPES = {
-  '1-4': [84, 26, 67],
-  '1-6': [567.3, 30, 58],
-  '1-7': [74, 30, 105],
-  '1-8': [675.3, 36, 108],
+  '1-4': [84, 26],
+  '1-6': [567.3, 30],
+  '1-7': [74, 30],
+  '1-8': [675.3, 36],
 };
-export const WORLD1 = RAW.map(l => withExtras(l, { climbs: CLIMBS, cliffs: CLIFFS, ropes: ROPES }));
+// Bridges that are down only while their plate is pressed, and springs in front of walls: level id → [x, …].
+const HOLDS = {
+  '1-3': [563.5],
+  '1-8': [262],
+};
+const SPRINGS = {
+  '1-2': [570],
+  '1-7': [242.5],
+};
+export const WORLD1 = RAW.map(l => withExtras(l, { climbs: CLIMBS, cliffs: CLIFFS, ropes: ROPES, holds: HOLDS, springs: SPRINGS }));

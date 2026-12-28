@@ -43,7 +43,7 @@ export function gateTip(run, save, carId) {
   const gate = run.objects.find(o => o.def.type === 'gate' && x > o.def.x - SIGN_AHEAD && x < o.def.x + SIGN_AFTER);
   if (!gate) return '';
   const { need, level, kind = 'jump' } = gate.def, name = t(NEED_NAMES[need]), what = t(WHAT[kind]);
-  const car = t(kind === 'jump' ? 'γρήγορο αμάξι' : kind === 'drop' ? 'αμάξι με γερή ανάρτηση' : need === 'grip' ? 'αμάξι που πιάνει στον πάγο' : 'δυνατό αμάξι');
+  const car = t(kind === 'jump' ? 'γρήγορο αμάξι' : kind === 'drop' ? 'αμάξι με γερή ανάρτηση' : need === 'grip' ? 'αμάξι που πιάνει στα γλιστερά' : 'δυνατό αμάξι');
   if (carId !== GATE_CAR) return t`${what}: θέλει ${car} (Κιτρινάκι με ${name} ${level})`;
   const have = upgradeLevel(save, GATE_CAR, need);
   const go = t({ jump: 'Γκάζι μέχρι τέρμα', climb: 'Γκάζι από την αρχή και χωρίς σούζα', drop: 'Κράτα το αμάξι ίσιο στον αέρα' }[kind]);
@@ -65,16 +65,29 @@ export function gateAdvice(fail, save, carId) {
   return { text: t(how[kind]), garage: false };
 }
 
-// «Έχασες!» line for a run lost to a hard landing outside any gate.
-export const landingAdvice = cause => (cause === 'landing'
-  ? { text: t('Πολύ σκληρή προσγείωση! Με καλύτερη Ανάρτηση αντέχεις μεγαλύτερες πτώσεις.'), garage: true }
-  : null);
+// «Έχασες!» line for a run lost to a hard landing outside any gate, or to a bridge that gave way.
+export const landingAdvice = cause => ({
+  landing: { text: t('Πολύ σκληρή προσγείωση! Με καλύτερη Ανάρτηση αντέχεις μεγαλύτερες πτώσεις.'), garage: true },
+  rope: { text: t('Έσπασαν τα σκοινιά! Μπες πιο αργά, ή βάλε καλύτερη Ανάρτηση.'), garage: true },
+  bridge: { text: t('Σε πρόλαβε η γέφυρα! Πάρε φόρα, ή βάλε καλύτερη Μηχανή.'), garage: true },
+}[cause] ?? null);
+
+// Why a run was lost, for landingAdvice: the car's own cause, or the kind of bridge it fell from.
+export function lossCause(run) {
+  const { x } = run.car.chassis;
+  if (run.car.cause !== 'fall') return run.car.cause;
+  const over = o => x > o.def.x - 3 && x < o.def.x + o.def.len + 3;
+  return run.objects.some(o => o.broken && over(o)) ? 'rope' : run.objects.some(o => o.def.type === 'bridge' && o.first >= 0 && over(o)) ? 'bridge' : 'fall';
+}
 
 // Hints for the contraptions that need a different driving style, while a level is new to the player.
 const TIPS = {
   piston: 'Κόκκινο κουμπί: πέρνα από πάνω του αργά και θα σε πετάξει ψηλά!',
-  drawbridge: 'Πάτα τον διακόπτη για να βγει η γέφυρα!',
-  rope: 'Κρεμαστή γέφυρα: κουνιέται και σε πετάει στις άκρες!',
+  drawbridge: 'Πάτα τον διακόπτη και φρέναρε: η γέφυρα βγαίνει αργά!',
+  rope: 'Κρεμαστή γέφυρα: κόψε! Αν σκάσεις δυνατά πάνω της, σπάει.',
+  bridge: 'Ξύλινη γέφυρα: γκρεμίζεται πίσω σου. Πέρνα με φόρα!',
+  hold: 'Μείνε πάνω στην πλάκα να κατέβει η γέφυρα και μετά τρέξε!',
+  spring: 'Ελατήριο: σε πετάει πάνω από το εμπόδιο!',
   elevator: 'Ασανσέρ: σταμάτα πάνω του και περίμενε να ανέβει.',
 };
 export function contraptionTip(run) {

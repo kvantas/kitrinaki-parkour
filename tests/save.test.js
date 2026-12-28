@@ -43,7 +43,7 @@ test('invalid fields are repaired, valid ones kept', () => {
   assert.equal(d.coins, 0);
   assert.deepEqual(d.levels, { '1-1': { stars: 3, bestTime: null, bestCoins: 3 } });
   assert.deepEqual(d.cars, { owned: ['kitrinaki', 'x'], selected: 'kitrinaki' });
-  assert.deepEqual(d.settings, { muted: false, master: 1, music: 0.2, sfx: 0.9, lang: 'el' });
+  assert.deepEqual(d.settings, { muted: false, master: 1, music: 0.2, sfx: 0.9, lang: 'en' });
   assert.equal(d.stats.runs, 4);
   assert.equal(d.stats.flips, 0);
 });
@@ -64,7 +64,7 @@ test('an unversioned (v0) save loads through the real chain', () => {
 test('old audio settings are imported once, when there is no save', () => {
   const old = JSON.stringify({ muted: true, master: 0.3 });
   const st = memory({ 'kitrinaki.audio': old });
-  assert.deepEqual(load(st).settings, { muted: true, master: 0.3, music: 0.6, sfx: 0.9, lang: 'el' });
+  assert.deepEqual(load(st).settings, { muted: true, master: 0.3, music: 0.6, sfx: 0.9, lang: 'en' });
   save(defaultSave(), st);
   assert.equal(load(st).settings.muted, false);
 });
@@ -82,9 +82,9 @@ test('resetSave wipes progress but keeps the sound settings', () => {
 test('v1 and v2 saves migrate to the current version with default meta and new stats', () => {
   for (const version of [1, 2]) {
     const d = load(memory({ [KEY]: JSON.stringify({ version, coins: 9, stats: { runs: 3, flips: 7 } }) }));
-    assert.equal(d.version, 4);
+    assert.equal(d.version, VERSION);
     assert.equal(d.coins, 9);
-    assert.deepEqual(d.meta, { login: { last: 0, streak: 0, best: 0 }, achievements: [] });
+    assert.deepEqual(d.meta, defaultSave().meta);
     assert.deepEqual([d.stats.runs, d.stats.flips, d.stats.perfects, d.stats.bestFlip, d.stats.frontFlips, d.stats.dailies, d.stats.minis], [3, 7, 0, 0, 0, 0, 0]);
   }
 });
@@ -93,14 +93,29 @@ test('broken meta is repaired: ints clamped, ids deduped, best never below strea
   const d = load(memory({ [KEY]: JSON.stringify({
     version: 3, meta: { login: { last: -4, streak: 5.7, best: 2 }, achievements: ['a', 'a', 7, 'b'] },
   }) }));
-  assert.deepEqual(d.meta, { login: { last: 0, streak: 5, best: 5 }, achievements: ['a', 'b'] });
+  assert.deepEqual(d.meta, { ...defaultSave().meta, login: { last: 0, streak: 5, best: 5 }, achievements: ['a', 'b'] });
   assert.deepEqual(load(memory({ [KEY]: JSON.stringify({ version: 3, meta: 'x' }) })).meta, defaultSave().meta);
 });
 
 test('v3 saves migrate to v4 without a level code; a bad code field is dropped', () => {
   const d = load(memory({ [KEY]: JSON.stringify({ version: 3, coins: 5 }) }));
-  assert.equal(d.version, 4);
+  assert.equal(d.version, VERSION);
   assert.equal(d.codeUnlock, null);
   assert.equal(load(memory({ [KEY]: JSON.stringify({ version: 4, codeUnlock: 12 }) })).codeUnlock, null);
   assert.equal(load(memory({ [KEY]: JSON.stringify({ version: 4, codeUnlock: '2-3' }) })).codeUnlock, '2-3');
+});
+
+test('v4 saves migrate to v5: old ghosts go (every car drives differently now), the rest stays', () => {
+  const ghost = { time: 30, car: 'kitrinaki', up: {}, inputs: [[0, 1, 0]] };
+  const d = load(memory({ [KEY]: JSON.stringify({ version: 4, coins: 7, minigames: { longjump: { best: 33 }, ghosts: { '1-1': ghost } } }) }));
+  assert.deepEqual(d.minigames.ghosts, {});
+  assert.deepEqual([d.coins, d.minigames.longjump.best, d.meta.wheel.tickets], [7, 33, 0]);
+  assert.ok(load(memory({ [KEY]: JSON.stringify({ version: VERSION, minigames: { ghosts: { '1-1': ghost } } }) })).minigames.ghosts['1-1'], 'new ones are kept');
+});
+
+test('broken wheel, mission and medal data is repaired', () => {
+  const d = load(memory({ [KEY]: JSON.stringify({ version: VERSION, meta: { wheel: { last: 'x', tickets: 2.5 }, missions: { next: 4, active: [{ i: 1, from: 3 }, { i: -1, from: 0 }, 7] } }, minigames: { medals: { lava: 9, stunt: 'x', bowling: 2 } } }) }));
+  assert.deepEqual(d.meta.wheel, { last: 0, tickets: 2 });
+  assert.deepEqual(d.meta.missions, { next: 4, active: [{ i: 1, from: 3 }] });
+  assert.deepEqual(d.minigames.medals, { lava: 3, bowling: 2 });
 });

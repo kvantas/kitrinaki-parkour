@@ -137,18 +137,37 @@ export function addTerrainToWorld(world, terrain, opts = {}) {
   }
 }
 
+// Ground segments by the metre of track they pass over, in drawing order: tracks are thousands of segments
+// long, and the bot and the renderer ask for the ground many times per step. Built once per terrain.
+const CELL = 1; // m
+const indexes = new WeakMap();
+function segmentsAt(terrain, x) {
+  let cells = indexes.get(terrain);
+  if (!cells) {
+    indexes.set(terrain, cells = new Map());
+    for (const line of terrain.polylines) {
+      if (line.kind === 'loop') continue;
+      for (let i = 0; i + 1 < line.length; i++) {
+        const a = line[i], b = line[i + 1];
+        if (b.x <= a.x) continue;
+        for (let c = Math.floor(a.x / CELL); c <= Math.floor(b.x / CELL); c++) {
+          if (!cells.has(c)) cells.set(c, []);
+          cells.get(c).push([a, b]);
+        }
+      }
+    }
+  }
+  return cells.get(Math.floor(x / CELL)) ?? [];
+}
+
 // Height of the highest ground surface at x (ignores walls), or -Infinity over a pit.
 export function groundAt(terrain, x) {
   let best = -Infinity, slope = 0;
-  for (const line of terrain.polylines) {
-    if (line.kind === 'loop') continue;
-    for (let i = 0; i + 1 < line.length; i++) {
-      const a = line[i], b = line[i + 1];
-      if (b.x <= a.x || x < a.x || x > b.x) continue;
-      const k = (b.y - a.y) / (b.x - a.x);
-      const yy = a.y + k * (x - a.x);
-      if (yy > best) { best = yy; slope = k; }
-    }
+  for (const [a, b] of segmentsAt(terrain, x)) {
+    if (x < a.x || x > b.x) continue;
+    const k = (b.y - a.y) / (b.x - a.x);
+    const yy = a.y + k * (x - a.x);
+    if (yy > best) { best = yy; slope = k; }
   }
   return { y: best, angle: Math.atan(slope) };
 }

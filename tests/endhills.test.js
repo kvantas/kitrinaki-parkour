@@ -17,6 +17,7 @@ test('end hills are steep ground, not walls, and start exactly at the ends of th
 });
 
 for (const id of ['1-1', '4-1', '5-1']) test(`level ${id}: no car climbs the hill at the start, and none breaks on it`, () => {
+  const limit = LEVELS[id].gravity ? 20 : 12;   // m, of a hill 40 m high; weak gravity: every car rolls further up
   for (const car of CAR_LIST) for (const levels of [{}, MAXED]) {
     const run = new Run(LEVELS[id], applyUpgrades(car, levels)), y0 = run.car.chassis.y;
     let top = 0;
@@ -26,7 +27,7 @@ for (const id of ['1-1', '4-1', '5-1']) test(`level ${id}: no car climbs the hil
       top = Math.max(top, run.car.chassis.y - y0);
     }
     assert.equal(run.state, 'playing', `${car.id} exploded`);
-    assert.ok(top < 12, `${car.id} got ${top.toFixed(1)} m up`);
+    assert.ok(top < limit, `${car.id} got ${top.toFixed(1)} m up`);
   }
 });
 

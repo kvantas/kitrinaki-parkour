@@ -1,15 +1,15 @@
 // World 3: Snow («Χιόνια»). Format: see world1.js; objects: src/game/objects.js.
 // Ice runs before the lifts, launch buttons and drawbridges, so braking is tricky.
-// Upgrade gates (src/levels/gates.js): 3-2 and 3-5 need engine 2, 3-8 needs engine 3.
+// Upgrade gates (src/levels/gates.js): 3-2 needs engine 2, 3-5 and 3-8 need engine 3.
 import { jumpGate, withExtras } from './gates.js';
 
 const I = 'ice', R = 'rock';
-const gate2 = jumpGate(2, { surface: R }), gate5 = jumpGate(2, { surface: R }), gate8 = jumpGate(3, { surface: 'asphalt' });
+const gate2 = jumpGate(2, { surface: R }), gate5 = jumpGate(3, { surface: R, span: 192.8 }), gate8 = jumpGate(3, { surface: 'asphalt' });
 
 const RAW = [
   {
     id: '3-1', name: 'Πρώτο χιόνι',
-    start: { x: 0, y: 0 }, killY: -20, targetTime: 60, surface: 'snow',
+    start: { x: 0, y: 0 }, killY: -20, surface: 'snow',
     pieces: [
       { type: 'flat', len: 50 },
       { type: 'hill', len: 30, height: 1.5 },
@@ -67,7 +67,7 @@ const RAW = [
   },
   {
     id: '3-2', name: 'Η παγωμένη λίμνη',
-    start: { x: 0, y: 0 }, killY: -25, targetTime: 67, surface: 'snow',
+    start: { x: 0, y: 0 }, killY: -25, surface: 'snow',
     pieces: [
       { type: 'flat', len: 50 },
       { type: 'flat', len: 40, surface: I },
@@ -123,7 +123,7 @@ const RAW = [
   },
   {
     id: '3-3', name: 'Ελατήρια στο χιόνι',
-    start: { x: 0, y: 0 }, killY: -25, targetTime: 63, surface: 'snow',
+    start: { x: 0, y: 0 }, killY: -25, surface: 'snow',
     pieces: [
       { type: 'flat', len: 50 },
       { type: 'hill', len: 30, height: 1.5 },
@@ -185,7 +185,7 @@ const RAW = [
   },
   {
     id: '3-4', name: 'Παγωμένες γέφυρες',
-    start: { x: 0, y: 0 }, killY: -25, targetTime: 63, surface: 'snow',
+    start: { x: 0, y: 0 }, killY: -25, surface: 'snow',
     pieces: [
       { type: 'flat', len: 50 },
       { type: 'flat', len: 30, surface: I },
@@ -249,7 +249,7 @@ const RAW = [
   },
   {
     id: '3-5', name: 'Η μεγάλη κατηφόρα',
-    start: { x: 0, y: 0 }, killY: -50, targetTime: 66, surface: 'snow',
+    start: { x: 0, y: 0 }, killY: -50, surface: 'snow',
     pieces: [
       { type: 'flat', len: 50 },
       { type: 'slope', len: 60, rise: -5, surface: I },
@@ -306,7 +306,7 @@ const RAW = [
   },
   {
     id: '3-6', name: 'Τραμπάλες και πάγος',
-    start: { x: 0, y: 0 }, killY: -25, targetTime: 64, surface: 'snow',
+    start: { x: 0, y: 0 }, killY: -25, surface: 'snow',
     pieces: [
       { type: 'flat', len: 60 },
       { type: 'flat', len: 30, surface: I },
@@ -365,7 +365,7 @@ const RAW = [
   },
   {
     id: '3-7', name: 'Το βουνό του πάγου',
-    start: { x: 0, y: 0 }, killY: -30, targetTime: 71, surface: 'snow',
+    start: { x: 0, y: 0 }, killY: -30, surface: 'snow',
     pieces: [
       { type: 'flat', len: 50 },
       { type: 'slope', len: 40, rise: 5 },
@@ -424,7 +424,7 @@ const RAW = [
   },
   {
     id: '3-8', name: 'Η κορυφή του χιονιά',
-    start: { x: 0, y: 0 }, killY: -45, targetTime: 111, surface: 'snow',
+    start: { x: 0, y: 0 }, killY: -45, surface: 'snow',
     pieces: [
       { type: 'flat', len: 60 },
       { type: 'flat', len: 40, surface: I },
@@ -504,20 +504,29 @@ const RAW = [
 ];
 
 // Big climbs that need an upgrade (levels/gates.js), inserted before each level's final straight:
-// level id → [need, level, targetTime].
+// level id → [need, level, surface?].
 const CLIMBS = {
-  '3-4': ['grip', 1, 101],
-  '3-7': ['grip', 2, 121],
+  '3-4': ['grip', 2],
+  '3-7': ['grip', 3],
 };
-// Cliffs that need the suspension upgrade: [level, targetTime].
+// Cliffs that need the suspension upgrade: level.
 const CLIFFS = {
-  '3-3': [2, 81],
-  '3-6': [3, 82],
+  '3-3': 2,
+  '3-6': 3,
 };
-// Rope bridges (levels/gates.js withRope): level id → [x, length, targetTime].
+// Rope bridges (levels/gates.js withRope): level id → [x, length].
 const ROPES = {
-  '3-3': [132, 28, 85],
-  '3-5': [627.8, 34, 70],
-  '3-8': [909.4, 38, 114],
+  '3-3': [132, 28],
+  '3-5': [627.8, 34],
+  '3-8': [909.4, 38],
 };
-export const WORLD3 = RAW.map(l => withExtras(l, { climbs: CLIMBS, cliffs: CLIFFS, ropes: ROPES }));
+// Bridges that are down only while their plate is pressed, and springs in front of walls: level id → [x, …].
+const HOLDS = {
+  '3-2': [135],
+  '3-7': [257],
+};
+const SPRINGS = {
+  '3-1': [205],
+  '3-5': [145],
+};
+export const WORLD3 = RAW.map(l => withExtras(l, { climbs: CLIMBS, cliffs: CLIFFS, ropes: ROPES, holds: HOLDS, springs: SPRINGS }));

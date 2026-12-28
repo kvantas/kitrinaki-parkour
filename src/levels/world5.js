@@ -38,7 +38,7 @@ function l1() {
     .mark('k3').kicker(8, { rise: 1.5 }).lava(30).landing(30, { drop: 1.5 }).flat(60);
   const m = t.m;
   return {
-    ...MOON, id: '5-1', name: 'Πρώτο βήμα', killY: -25, targetTime: 72, pieces: t.pieces,
+    ...MOON, id: '5-1', name: 'Πρώτο βήμα', killY: -25, pieces: t.pieces,
     objects: [{ type: 'elevator', x: m.e1, w: 6 }],
     coins: [
       { row: { x: 20, len: 24, count: 4, h: 1 } },
@@ -68,7 +68,7 @@ function l2() {
     .mark('k4').kicker(10, { rise: 2.4 }).lava(40).landing(40, { drop: 2.4 }).flat(60);
   const m = t.m;
   return {
-    ...MOON, id: '5-2', name: 'Κρατήρες', killY: -30, targetTime: 80, pieces: t.pieces,
+    ...MOON, id: '5-2', name: 'Κρατήρες', killY: -30, pieces: t.pieces,
     objects: [
       { type: 'drawbridge', x: m.d1, len: 14, button: m.bt + 5 },
       { type: 'piston', x: m.p1, speed: 8 },
@@ -91,7 +91,7 @@ function l2() {
 // ---------- 5-3: springs, an elevator and the first engine gate ----------
 function l3() {
   const t = track();
-  const g = jumpGate(3, { gravity: 3.24 });
+  const g = jumpGate(4, { gravity: 3.24 });
   t.flat(50).mark('s1').flat(20).gap(8, { rise: 4 }).mark('e1').flat(60)
     .hill(50, { height: -3 }).flat(10).mark('el').gap(6, { rise: 5 }).flat(30)
     .mark('k0').kicker(10, { rise: 2 }).lava(34).landing(36, { drop: 2 }).flat(20)
@@ -99,7 +99,7 @@ function l3() {
     .hill(60, { height: -4 }).flat(30).gate(g, 'g').flat(40);
   const m = t.m;
   return {
-    ...MOON, id: '5-3', name: 'Ελατήρια', killY: -30, targetTime: 70, pieces: t.pieces,
+    ...MOON, id: '5-3', name: 'Ελατήρια', killY: -30, pieces: t.pieces,
     objects: [
       { type: 'spring', x: m.s1 + 10, speed: 6 },
       { type: 'elevator', x: m.el, w: 6 },
@@ -132,7 +132,7 @@ function l4() {
   const m = t.m;
   const lc = (k, r) => ({ x: m[k] + 0.87 * (r - 1), h: r - 0.5 * (r - 1) });
   return {
-    ...MOON, id: '5-4', name: 'Σεληνιακοί βρόχοι', killY: -30, targetTime: 106, pieces: t.pieces,
+    ...MOON, id: '5-4', name: 'Σεληνιακοί βρόχοι', killY: -30, pieces: t.pieces,
     objects: [{ type: 'piston', x: m.p1, speed: 8 }, { type: 'piston', x: m.p2, speed: 8 }],
     coins: [
       { row: { x: 20, len: 24, count: 4, h: 1 } },
@@ -159,7 +159,7 @@ function l5() {
   const m = t.m;
   const over = (k, len, h = 1.2) => ({ x: m[k] + len / 2, h });
   return {
-    ...MOON, id: '5-5', name: 'Γέφυρες που σπάνε', killY: -30, targetTime: 63, pieces: t.pieces,
+    ...MOON, id: '5-5', name: 'Γέφυρες που σπάνε', killY: -30, pieces: t.pieces,
     objects: [
       { type: 'bridge', x: m.b1, len: 16, delay: 0.5 },
       { type: 'bridge', x: m.b2, len: 24, delay: 0.5 },
@@ -195,7 +195,7 @@ function l6() {
     .mark('p5').gap(16).flat(70, M).mark('p6').gap(30, { rise: 3 }).flat(80, M);
   const m = t.m;
   return {
-    ...MOON, id: '5-6', name: 'Σταθμός Άλφα', killY: -30, targetTime: 139, pieces: t.pieces,
+    ...MOON, id: '5-6', name: 'Σταθμός Άλφα', killY: -30, pieces: t.pieces,
     objects: [
       { type: 'platform', x: m.p1 - 2, y: m.p1Y, w: 14, dx: 2, period: 8 },
       { type: 'elevator', x: m.el1, w: 7, speed: 3 },
@@ -240,7 +240,7 @@ function l7() {
     .mark('j7').kicker(14, { rise: 5 }).hill(130, { height: -9 }).flat(90);
   const m = t.m;
   return {
-    ...MOON, id: '5-7', name: 'Σάλτο στα αστέρια', killY: -35, targetTime: 102, pieces: t.pieces,
+    ...MOON, id: '5-7', name: 'Σάλτο στα αστέρια', killY: -35, pieces: t.pieces,
     objects: [{ type: 'piston', x: m.p1, speed: 8 }, { type: 'piston', x: m.p2, speed: 8 }],
     coins: [
       { row: { x: 20, len: 24, count: 4, h: 1 } },
@@ -275,7 +275,7 @@ function l8() {
   const m = t.m;
   const lc = (k, r) => ({ x: m[k] + 0.87 * (r - 1), h: r - 0.5 * (r - 1) });
   return {
-    ...MOON, id: '5-8', name: 'Η σκοτεινή πλευρά', killY: -35, targetTime: 124, pieces: t.pieces,
+    ...MOON, id: '5-8', name: 'Η σκοτεινή πλευρά', killY: -35, pieces: t.pieces,
     objects: [
       { type: 'spring', x: m.s1 + 10, speed: 6 },
       { type: 'elevator', x: m.el, w: 6 },
@@ -304,9 +304,18 @@ function l8() {
   };
 }
 
-// Rope bridges (levels/gates.js withRope): level id → [x, length, targetTime].
+// Rope bridges (levels/gates.js withRope): level id → [x, length].
 const ROPES = {
-  '5-3': [376, 44, 76],
-  '5-7': [344.5, 50, 108],
+  '5-3': [376, 44],
+  '5-7': [344.5, 50],
 };
-export const WORLD5 = [l1(), l2(), l3(), l4(), l5(), l6(), l7(), l8()].map(l => withExtras(l, { ropes: ROPES }));
+// Bridges that are down only while their plate is pressed, and springs in front of walls: level id → [x, …].
+const HOLDS = {
+  '5-2': [281],
+  '5-6': [235],
+};
+const SPRINGS = {
+  '5-1': [276],
+  '5-5': [135],
+};
+export const WORLD5 = [l1(), l2(), l3(), l4(), l5(), l6(), l7(), l8()].map(l => withExtras(l, { ropes: ROPES, holds: HOLDS, springs: SPRINGS }));

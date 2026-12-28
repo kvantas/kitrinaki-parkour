@@ -51,6 +51,7 @@ export class Car {
     this.onHop = null;
     this.air = null;        // chassis velocity on the last airborne step { vx, vy }, or null on the ground
     this.hardest = 0;       // hardest landing so far (m/s into the ground)
+    this.landed = null;     // a landing in this very step: { speed, on: body }
     const group = -(nextGroup++); // car parts never collide with each other
     const filter = { group, category: CAR, mask: GROUND | LOOP_A };
 
@@ -100,6 +101,7 @@ export class Car {
 
   // Call once per fixed physics step, before world.step(dt).
   update(dt) {
+    this.landed = null;
     if (this.state !== 'driving') return;
     if (this.touchesDeadly()) return this.explode('lava');
     this.checkUpsideDown(dt);
@@ -214,7 +216,7 @@ export class Car {
     // A normal against the motion is a lip or a step face met head-on: count only the drop.
     const nx = best.nx * vx < 0 ? 0 : best.nx, ny = nx ? best.ny : 1;
     const speed = -(vx * nx + vy * ny);
-    this.lastLanding = speed;
+    this.landed = { speed, on: best.g };
     this.hardest = Math.max(this.hardest, speed);
     if (speed > (this.spec.maxLanding ?? LANDING.base)) return this.explode('landing');
     if (speed > LANDING.soak) this.soak(nx, ny, best.g);
@@ -236,7 +238,8 @@ export class Car {
 
   checkUpsideDown(dt) {
     if (this.roof.touching.length > 0) return this.explode();
-    if (this.chassis.contacts.length > 0 && this.chassis.cos < UPSIDE_DOWN_COS) {
+    // With a wheel on the track it is not lying there: it is driving round the top of a loop with its belly scraping.
+    if (this.chassis.contacts.length > 0 && this.wheelsOnGround === 0 && this.chassis.cos < UPSIDE_DOWN_COS) {
       this.upsideDownTime += dt;
       if (this.upsideDownTime >= UPSIDE_DOWN_TIME) this.explode();
     } else {

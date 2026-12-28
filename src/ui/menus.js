@@ -7,9 +7,15 @@ import { PALETTES } from '../render/palettes.js';
 import { withIcons } from '../render/icons.js';
 import { drawThumb } from '../render/thumbs.js';
 import * as garage from './garage.js';
+import * as wheel from './wheel.js';
+import { nextFocus } from './focus.js';
 import * as fullscreen from './fullscreen.js';
 import { panelZoom } from './layout.js';
-import { WORLDS, worldLevels, worldStars, worldOpen, isUnlocked } from '../game/progress.js';
+import { WORLDS, WORLD_POWER, worldLevels, worldStars, worldOpen, isUnlocked, powerBlock } from '../game/progress.js';
+import { bestCar } from '../game/shop.js';
+import { spinsLeft } from '../game/wheel.js';
+import { MEDALS, MEDAL_ICONS, medalOf, nextMedal } from '../minigames/medals.js';
+import { dateSeed } from '../minigames/daily.js';
 import { LEVEL_LIST } from '../levels/index.js';
 import { MINIGAMES } from '../minigames/index.js';
 import { ACHIEVEMENTS } from '../game/achievements.js';
@@ -29,19 +35,33 @@ const pct = v => `${Math.round(v * 100)}%`;
 const btn = (act, label, { arg = '', disabled = false, cls = '', hint = '' } = {}) =>
   `<button type="button" class="${cls}" data-act="${act}" data-arg="${arg}" data-hint="${hint}"${hint ? ` aria-label="${hint}"` : ''}${disabled ? ' disabled' : ''}>${label}</button>`;
 
+const medals = n => MEDAL_ICONS.slice(0, n).join('');
+// «The next world wants a stronger car», when that is all that keeps it closed.
+const powerLine = save => {
+  const b = powerBlock(save);
+  return b ? `<p class="tip far">${t`${t(WORLDS[b.world - 1].name)}: θέλει αμάξι με ⚡${b.need} — έχεις ⚡${b.have}. Αναβάθμισε ή αγόρασε καλύτερο!`}</p>` : '';
+};
+
 const thumb = world => `<canvas class="thumb" data-world="${world}" width="128" height="56"></canvas>`;
 
 const VOLUMES = [['master', 'Ήχος γενικά'], ['music', 'Μουσική'], ['sfx', 'Εφέ']];
 const ARROWS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
-const WALLET = new Set(['title', 'worlds', 'levels', 'settings', 'minis', 'ghosts']);
+const WALLET = new Set(['title', 'worlds', 'levels', 'settings', 'minis', 'ghosts', 'wheel']);
 const DIGIT_KEYS = Object.fromEntries([...'0123456789'].flatMap(d => [[`Digit${d}`, ['digit', d]], [`Numpad${d}`, ['digit', d]]]));
 
 // name → { back: action for Esc, keys: hotkeys, html(ctx, data), first: id to focus at first }
 export const SCREENS = {
   title: {
     html: ({ save }) => `<div class="panel menu" id="title"><h1 class="logo">${t('Κιτρινάκι')}</h1><p class="sub">${t('Parkour με αμαξάκι')}</p>
-      <div class="row">${btn('worlds', t('Παίξε'), { cls: 'wide' })}${btn('garage', t('Γκαράζ'))}${btn('minis', t('Μίνι παιχνίδια'))}${btn('trophies', t('Τρόπαια'))}${btn('settings', t('Ρυθμίσεις'))}</div>
+      <div class="row">${btn('worlds', t('Παίξε'), { cls: 'wide' })}${btn('garage', t('Γκαράζ'))}${btn('minis', t('Μίνι παιχνίδια'))}${btn('wheel', `🎡 ${t('Τροχός')}${spinsLeft(save, dateSeed()) ? ` <i class="badge">${spinsLeft(save, dateSeed())}</i>` : ''}`)}${btn('trophies', t('Τρόπαια'))}${btn('settings', t('Ρυθμίσεις'), { cls: 'wide' })}</div>
       ${goalLine(save, true)}<div class="lang">${btn('lang', LANGUAGES[otherLanguage()])}</div></div>`,
+  },
+
+  wheel: {
+    back: 'title',
+    html: ({ save }, data) => wheel.html(save, data),
+    after: (root, _, data, act) => wheel.after(root, data, act),
+    first: () => 'spin',
   },
 
   login: {
@@ -62,7 +82,7 @@ export const SCREENS = {
         ['Απόσταση', t`${(st.distance / 1000).toFixed(1)} χλμ`], ['Πίστες που έπαιξες', st.runs], ['Τερματισμοί', st.finishes],
         ['Εκρήξεις', st.explosions], ['Τούμπες', st.flips], ['Καλύτερη τούμπα', `×${st.bestFlip}`], ['Τέλειες προσγειώσεις', st.perfects],
         ['Νομίσματα', `● ${Math.floor(st.coinsEarned)}`], ['Αστέρια', `★ ${got}/${LEVEL_LIST.length * 3}`], ['Σειρά ημερών', save.meta.login.best],
-        ['Μακροβούτι', mg.longjump.best ? t`${mg.longjump.best.toFixed(1)} μ` : '–'], ['Ακροβατικά', mg.stunt.best || '–'], ['Κυνήγι', mg.coinrush.bestCoins ? `● ${mg.coinrush.bestCoins}` : '–'],
+        ['Μακροβούτι', mg.longjump.best ? t`${mg.longjump.best.toFixed(1)} μ` : '–'], ['Ακροβατικά', mg.stunt.best || '–'], ['Κυνήγι', mg.coinrush.best || '–'], ['Λάβα', mg.lava.best ? t`${mg.lava.best} μ` : '–'], ['Μπόουλινγκ', mg.bowling.best || '–'],
       ].map(([k, v]) => `<div><span>${t(k)}</span><b>${v}</b></div>`).join('');
       const done = ACHIEVEMENTS.filter(a => isDone(save, a)).length;
       const cards = ACHIEVEMENTS.map(a => {
@@ -81,7 +101,8 @@ export const SCREENS = {
     back: 'title',
     html: ({ save }) => `<div class="panel menu" id="minis"><h2>${t('Μίνι παιχνίδια')}</h2><div class="grid minis">${MINIGAMES.map(m => {
       const lock = m.locked?.(save);
-      return btn('mini', `<b>${t(m.name)}</b><span>${lock ? `🔒 ${lock}` : m.best(save)}</span>`, { arg: m.id, disabled: !!lock, cls: 'card', hint: t(m.hint) });
+      const goal = MEDALS[m.id] && nextMedal(save, m.id), hint = goal ? t`${t(m.hint)} Επόμενο μετάλλιο: ${goal}` : t(m.hint);
+      return btn('mini', `<b>${t(m.name)}</b><span>${lock ? `🔒 ${lock}` : `${medals(medalOf(save, m.id))} ${m.best(save)}`}</span>`, { arg: m.id, disabled: !!lock, cls: 'card', hint });
     }).join('')}</div><p class="hint">&nbsp;</p><div class="row">${btn('title', t('Πίσω'))}</div></div>`,
   },
 
@@ -97,8 +118,8 @@ export const SCREENS = {
 
   miniresults: {
     back: 'minis', keys: { KeyR: 'miniAgain' },
-    html: ({ save }, { res, total }) => `<div class="panel menu" id="finished"><h1>${res.title}</h1>
-      <p id="results">${res.lines.join('<br>')}${res.record ? `<br><em>${t('Νέο ρεκόρ!')}</em>` : ''}<br>${t`Κέρδισες ${`<em>● ${res.earned}</em>`} · Σύνολο ● ${total}`}</p>
+    html: ({ save }, { res, total }) => `<div class="panel menu" id="finished"><h1>${res.title}</h1>${res.medal ? `<p class="medals">${medals(res.medal)}${res.fresh ? ` <em>${t('Νέο μετάλλιο!')} +${res.fresh} 🎡</em>` : ''}</p>` : ''}
+      <p id="results">${res.lines.join('<br>')}${res.record ? `<br><em>${t('Νέο ρεκόρ!')}</em>` : ''}<br>${t`Κέρδισες ${`<em>● ${res.earned}</em>`} · Σύνολο ● ${total}`}${res.next ? `<br>${t`Επόμενο μετάλλιο στα ${res.next}`}` : ''}</p>
       ${goalLine(save)}<div class="row">${btn('miniAgain', t('Ξανά'))}${btn('minis', t('Μενού'))}</div></div>`,
     first: () => 'miniAgain',
   },
@@ -108,9 +129,9 @@ export const SCREENS = {
     html: ({ save }) => `<div class="panel menu"><h2>${t('Διάλεξε κόσμο')}</h2><div class="grid cards">${WORLDS.map(w => {
       const open = worldOpen(save, w.id), has = worldLevels(w.id).length > 0;
       const { got, max } = worldStars(save, w.id);
-      const info = open ? `★ ${got}/${max}` : has ? '🔒' : t('Σύντομα');
+      const info = open ? `★ ${got}/${max}` : has ? `🔒 ⚡${WORLD_POWER[w.id]}` : t('Σύντομα');
       return btn('world', `${thumb(w.id)}<b>${t(w.name)}</b><span>${info}</span>`, { arg: w.id, disabled: !open, cls: 'card' });
-    }).join('')}</div><div class="row">${btn('title', t('Πίσω'))}${btn('codes', t('Κωδικός πίστας'))}</div></div>`,
+    }).join('')}</div>${powerLine(save) || `<p class="tip far">${t`Το πιο δυνατό σου αμάξι: ⚡${bestCar(save).power}`}</p>`}<div class="row">${btn('title', t('Πίσω'))}${btn('codes', t('Κωδικός πίστας'))}</div></div>`,
     after: root => root.querySelectorAll('.thumb').forEach(cv => drawThumb(cv, PALETTES[cv.dataset.world])),
   },
 
@@ -169,8 +190,8 @@ export const SCREENS = {
         ${t`Νομίσματα ${r.collected}/${r.total} · Μπόνους +${r.bonus}`}<br>
         ${t`Κέρδισες ${`<em>● ${rec.earned}</em>`} · Σύνολο ● ${total}`}</p>
       ${nextId ? `<p class="code">${t`Κωδικός για την πίστα ${nextId}: ${`<b>${levelCode(nextId)}</b>`}`}</p>` : ''}
-      ${goalLine(save)}
-      <div class="row">${btn('again', t('Ξανά'))}${btn('levels', t('Πίστες'))}${btn('next', t('Επόμενη'), { disabled: !hasNext })}</div></div>`,
+      ${rec.worldDone ? `<p class="tip">${t('Τελείωσες τον κόσμο! +2 γύροι στον τροχό')} 🎡</p>` : ''}${powerLine(save) || goalLine(save)}
+      <div class="row">${btn('again', t('Ξανά'))}${btn('levels', t('Πίστες'))}${!hasNext && powerBlock(save) ? btn('garage', t('Γκαράζ')) : btn('next', t('Επόμενη'), { disabled: !hasNext })}</div></div>`,
     first: ({ hasNext }) => (hasNext ? 'next' : 'again'),
   },
 
@@ -212,9 +233,14 @@ export class Menus {
       const b = e.target.closest('[data-act]');
       if (b && !b.disabled) this.onAction(b.dataset.act, b.dataset.arg);
     });
-    root.addEventListener('mouseover', e => {
+    // Only a mouse that really moves takes the focus: a screen drawn again under a resting pointer also sends
+    // mouse events, and they would pull the focus away from the arrow keys.
+    let at = '';
+    root.addEventListener('mousemove', e => {
+      const now = `${e.clientX},${e.clientY}`, moved = now !== at;
+      at = now;
       const b = e.target.closest('[data-act]');
-      if (b && !b.disabled) this.setFocus(b);
+      if (moved && b && !b.disabled && b !== this.focused()) this.setFocus(b);
     });
   }
 
@@ -224,8 +250,13 @@ export class Menus {
     this.name = name;
     this.data = { confirm: false, ...data };
     this.render();
-    const first = SCREENS[name].first?.(this.data);
-    this.setFocus((first && this.root.querySelector(`[data-act="${first}"]`)) || this.items()[0]);
+    this.setFocus(this.firstItem());
+  }
+
+  // The button a screen starts on.
+  firstItem() {
+    const first = SCREENS[this.name].first?.(this.data);
+    return (first && this.root.querySelector(`[data-act="${first}"]:not(:disabled)`)) || this.items()[0];
   }
 
   hide() {
@@ -241,14 +272,14 @@ export class Menus {
     Object.assign(this.data, changes);
     this.render();
     const same = key && [...this.root.querySelectorAll('[data-act]')].find(b => !b.disabled && b.dataset.act === key[0] && b.dataset.arg === key[1]);
-    this.setFocus((focusAct && this.root.querySelector(`[data-act="${focusAct}"]`)) || same || this.items()[0]);
+    this.setFocus((focusAct && this.root.querySelector(`[data-act="${focusAct}"]:not(:disabled)`)) || same || this.firstItem());
   }
 
   render() {
-    const wallet = WALLET.has(this.name) ? `<div id="wallet">● ${this.save.coins}</div>` : '';
+    const wallet = WALLET.has(this.name) ? `<div id="wallet">● ${this.save.coins - (this.data.spin?.coins ?? 0)}</div>` : '';
     const ctx = { save: this.save, confirm: this.data.confirm };
     this.root.innerHTML = withIcons(wallet + SCREENS[this.name].html(ctx, this.data));
-    SCREENS[this.name].after?.(this.root, ctx, this.data);
+    SCREENS[this.name].after?.(this.root, ctx, this.data, this.onAction);
     this.fit();
   }
 
@@ -262,7 +293,8 @@ export class Menus {
     panel.style.setProperty('--zoom', panelZoom(panel.offsetWidth, panel.offsetHeight, space.w, space.h));
   }
 
-  items() { return [...this.root.querySelectorAll('[data-act]:not(:disabled)')]; }
+  // What the arrow keys go through; a `.mouse` button has a key of its own.
+  items() { return [...this.root.querySelectorAll('[data-act]:not(:disabled):not(.mouse)')]; }
   focused() { return this.root.querySelector('.focus'); }
 
   setFocus(el) {
@@ -274,22 +306,10 @@ export class Menus {
     if (hint) hint.textContent = el.dataset.hint || '\u00a0';
   }
 
-  // Nearest enabled button in the pressed direction.
+  // The enabled button in the pressed direction, round and round (focus.js).
   move(dx, dy) {
-    const cur = this.focused();
-    const items = this.items();
-    if (!cur) return this.setFocus(items[0]);
-    const c = centre(cur);
-    let best = null, bestScore = Infinity;
-    for (const el of items) {
-      if (el === cur) continue;
-      const p = centre(el), mx = (p.x - c.x) * dx, my = (p.y - c.y) * dy;
-      const along = dx ? mx : my, across = dx ? Math.abs(p.y - c.y) : Math.abs(p.x - c.x);
-      if (along <= 1) continue;
-      const score = along + across * 3;
-      if (score < bestScore) { best = el; bestScore = score; }
-    }
-    if (best) this.setFocus(best);
+    const items = this.items(), cur = items.indexOf(this.focused());
+    this.setFocus(items[cur < 0 ? 0 : nextFocus(items.map(el => el.getBoundingClientRect()), cur, dx, dy)]);
   }
 
   // Returns true when the key was used.
@@ -306,9 +326,4 @@ export class Menus {
     else return false;
     return true;
   }
-}
-
-function centre(el) {
-  const r = el.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }

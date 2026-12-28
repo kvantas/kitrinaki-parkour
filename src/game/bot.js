@@ -4,13 +4,18 @@
 // faster than the speed the levels are built for (faster cars could go
 // quicker, but a careful player wouldn't on bumps and steps).
 // It stops at the edge before a lift or a drawbridge and waits for it, and crosses
-// launch buttons slowly so they throw it up onto the ledge beyond (liftInput).
-// Inside an upgrade gate's zone it drives flat out (gaps there need top speed).
+// launch buttons slowly so they throw it up onto the ledge beyond (liftInput). It parks on the plate of a hold
+// bridge until the deck is down, and crosses rope bridges at ROPE_SPEED.
+// Inside an upgrade gate's zone, before and on a crumbling bridge, and on tracks marked `flatOut` it drives
+// flat out.
 // In the air: gas/brake (with a little damping) to match the slope it will land on.
 
 import { groundAt } from './terrain.js';
 
 export const CRUISE = 18.5; // m/s ≈ 67 km/h, the starter car's top speed is 18 m/s
+
+const ROPE_SPEED = 5.5; // m/s over a rope bridge: slow enough to stay on the deck
+const BRIDGE_RUN = 45; // m before a crumbling bridge where it starts to hurry
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -43,18 +48,22 @@ const approach = (car, gap, brakeAcc, go) => {
   return { gas: v < target, brake: v > target + 0.3 };
 };
 
-const WAITS = new Set(['elevator', 'piston', 'drawbridge']);
+const WAITS = new Set(['elevator', 'piston', 'drawbridge', 'hold', 'rope']);
 
 function liftInput(run) {
   if (!run.objects.some(o => o.vertical || WAITS.has(o.def.type))) return null; // scanning ahead is slow
   const car = run.car, c = car.chassis, v = car.forwardSpeed;
   const g = -run.world.gy, brakeAcc = 0.3 * g;
   const reach = 4 + v * v / (2 * brakeAcc);
+  const plate = run.objects.find(o => o.def.type === 'hold' && !o.ready && c.x < o.d.button + 1 && c.x > o.d.button - reach);
+  if (plate) return approach(car, plate.d.button - c.x, brakeAcc, false);
+  const rope = run.objects.find(o => o.def.type === 'rope' && c.x > o.def.x - 12 - reach && c.x < o.def.x + o.def.len + 1);
+  if (rope && !run.objects.some(o => o.def.type === 'gate' && o.inside(c.x))) return hold(car, Math.sqrt(ROPE_SPEED ** 2 + 2 * brakeAcc * Math.max(0, rope.def.x - 12 - c.x)));
   const nose = Math.max(...car.spec.body.flat().map(p => p.x));
   const ride = car.wheels.flatMap(w => w.body.contacts).map(k => [k.bodyA, k.bodyB].find(b => b.type === 'kinematic')).find(Boolean);
-  if (ride) {
+  const lift = ride && run.objects.find(o => o.body === ride);
+  if (ride && !(lift?.def.type === 'drawbridge' && !lift.ready)) {   // (a drawbridge that is in lies in the road)
     // On a lift: wait short of a higher ledge until the lift is up level with it.
-    const lift = run.objects.find(o => o.body === ride);
     if (lift?.def.type === 'piston') return hold(car, PISTON_SPEED);
     if (!lift?.vertical) return null;
     // Compare with the ground just past the lift's far edge only (a climb may start there).
@@ -88,7 +97,8 @@ export function botInput(run) {
     const lift = liftInput(run);
     if (lift) return lift;
     const angle = surfaceAngle(car) ?? groundAt(run.terrain, c.x).angle;
-    const cap = run.objects.some(o => o.def.type === 'gate' && o.inside(c.x)) ? Infinity : CRUISE;
+    const hurry = o => (o.def.type === 'gate' && o.inside(c.x)) || (o.def.type === 'bridge' && c.x > o.def.x - BRIDGE_RUN && c.x < o.def.x + o.def.len);
+    const cap = run.trackDef.flatOut || run.objects.some(hurry) ? Infinity : CRUISE;
     return { gas: wrap(c.angle - angle) < 0.5 && car.forwardSpeed < cap, brake: false };
   }
   const g = groundAt(run.terrain, c.x + c.vx * 0.4);

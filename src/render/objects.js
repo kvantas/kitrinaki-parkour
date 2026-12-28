@@ -161,6 +161,8 @@ function drawSpring(ctx, run, o, view) {
   ctx.restore();
 }
 
+const SLICK = { ice: ['#d8f4ff', '#9ad8f0'], oil: ['#b48cf0', '#5cc8d0'], glass: ['#ffd0e0', '#c86c94'] };
+
 // ── elevator ──────────────────────────────────────────────
 // The platform between two guide rails, hanging from a beam above the top ledge.
 function drawElevator(ctx, run, o, view, alpha) {
@@ -174,7 +176,8 @@ function drawElevator(ctx, run, o, view, alpha) {
   const py = view.sy(b.y + 0.2);
   for (const x of [x0 + 3, x1 - 4]) rect(ctx, '#2a2630', x, top, 1, py - top); // cables
   ctx.drawImage(platformSprite(w), x0, py);
-  if (o.body.userData.surface === 'ice') { rect(ctx, '#d8f4ff', x0, py, x1 - x0, 2); rect(ctx, '#9ad8f0', x0, py + 2, x1 - x0, 1); }
+  const slick = SLICK[o.body.userData.surface];
+  if (slick) { rect(ctx, slick[0], x0, py, x1 - x0, 2); rect(ctx, slick[1], x0, py + 2, x1 - x0, 1); }
   if (o.state === 'down') {                                                    // lamp: green = step on
     rect(ctx, (o.timer > 0 ? '#ffd21f' : '#5ae06a'), Math.round((x0 + x1) / 2) - 1, top - 2, 3, 1);
   }
@@ -220,6 +223,33 @@ function drawDrawbridge(ctx, run, o, view, alpha) {
   ctx.drawImage(bridgePlateSprite(w), view.sx(b.x - w / 2), view.sy(b.y + 0.2));
 }
 
+// ── hold bridge ───────────────────────────────────────────
+// The deck on its hinge, and the pressure plate with a lamp: red = up, yellow = moving, green = down, blinking just before it goes.
+function drawHold(ctx, run, o, view, alpha, t) {
+  const { x, len, button, plate, hold } = o.d, x0 = view.sx(button - plate / 2), x1 = view.sx(button + plate / 2);
+  if (x1 > -20 && x0 < view.W + 20) {
+    const gy = view.sy(groundAt(run.terrain, button).y), sink = o.pressed ? 1 : 0;
+    rect(ctx, '#2a2630', x0 - 1, gy - 2, x1 - x0 + 2, 3);
+    for (let px = x0; px < x1; px++) rect(ctx, (px - x0) % 10 < 5 ? '#f2c230' : '#d03020', px, gy - 3 + sink, 1, 2);
+    const leaving = !o.pressed && o.p > 0 && o.away > hold - 0.5 && Math.floor(t * 12) % 2;
+    rect(ctx, '#454c58', x1 + 4, gy - 16, 2, 16);
+    rect(ctx, '#2a2630', x1 + 2, gy - 21, 6, 6);
+    rect(ctx, o.p <= 0 || leaving ? '#ff4030' : o.p < 1 ? '#ffd21f' : '#5ae06a', x1 + 3, gy - 20, 4, 4);
+  }
+  if (view.sx(x + len) < -60 || view.sx(x) > view.W + 60) return;
+  const b = interpolated(o.body, alpha), spr = bridgePlateSprite(o.w), hx = view.sx(o.hinge.x), hy = view.sy(o.hinge.y);
+  rect(ctx, '#454c58', hx + 2, hy - 26, 3, 26); rect(ctx, '#8e98a8', hx + 2, hy - 26, 1, 26);   // mast with the cable to the deck
+  const cos = Math.cos(b.angle), sin = Math.sin(b.angle), tip = { x: view.sx(b.x - o.w * 0.35 * cos), y: view.sy(b.y - o.w * 0.35 * sin) - 3 };
+  const n = Math.max(1, Math.abs(tip.x - hx), Math.abs(tip.y - hy + 26));
+  for (let i = 0; i <= n; i++) rect(ctx, '#2a2630', Math.round(hx + 3 + (tip.x - hx - 3) * i / n), Math.round(hy - 25 + (tip.y - hy + 25) * i / n), 1, 1);
+  ctx.save();
+  ctx.translate(view.sx(b.x), view.sy(b.y));
+  ctx.rotate(-b.angle);
+  ctx.drawImage(spr, -(spr.width >> 1), -(spr.height >> 1));
+  ctx.restore();
+  rect(ctx, '#2a2630', hx - 2, hy, 6, 6); rect(ctx, '#c4ccd8', hx - 1, hy + 1, 2, 2);
+}
+
 // ── upgrade gate sign ─────────────────────────────────────
 // Yellow board on a post: a gear (engine), a tyre (grip) or a spring (suspension), then one pip per level needed.
 const gateSprite = (need, level) => sprite(`gate${need}${level}`, 12 + 5 * level, 12, (g, W, H) => {
@@ -258,6 +288,7 @@ export function drawObjects(ctx, run, view, alpha, t, pal) {
       case 'elevator': drawElevator(ctx, run, o, view, alpha); break;
       case 'piston': drawPiston(ctx, run, o, view, alpha, t); break;
       case 'drawbridge': drawDrawbridge(ctx, run, o, view, alpha); break;
+      case 'hold': drawHold(ctx, run, o, view, alpha, t); break;
       case 'gate': drawGate(ctx, run, o, view); break;
     }
   }

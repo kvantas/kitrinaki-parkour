@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CARS, CAR_LIST } from '../src/cars/specs.js';
-import { applyUpgrades, carNumbers, upgradePrice, MAX_LEVEL, UPGRADES } from '../src/cars/upgrades.js';
+import { applyUpgrades, carNumbers, carStats, upgradePrice, MAX_LEVEL, UPGRADES } from '../src/cars/upgrades.js';
+import { LEVEL_LIST } from '../src/levels/index.js';
 import { worldLevels } from '../src/game/progress.js';
 import { measure, playLevel, drive } from '../tools/cars.mjs';
 import { Run } from '../src/game/run.js';
@@ -38,12 +39,29 @@ test('the cars differ the way the design table says', () => {
   const n = Object.fromEntries(CAR_LIST.map(c => [c.id, carNumbers(c)]));
   const most = k => CAR_LIST.reduce((a, c) => (n[c.id][k] > n[a.id][k] ? c : a)).id;
   assert.equal(most('topSpeed'), 'agonistiko');
-  assert.equal(most('grip'), 'tzip');
-  assert.equal(most('suspension'), 'teras');
+  assert.equal(most('grip'), 'teras');
+  assert.equal(most('suspension'), 'selinakatos');
   assert.ok(n.mini.air > n.kitrinaki.air * 1.5, 'mini spins much faster in the air');
-  assert.ok(n.selinakatos.air > n.kitrinaki.air && n.selinakatos.suspension > n.kitrinaki.suspension);
-  assert.ok(n.teras.air < n.kitrinaki.air && n.tzip.air < n.kitrinaki.air, 'heavy cars turn slowly in the air');
-  assert.ok(n.agonistiko.grip < n.kitrinaki.grip, 'the racer slides');
+  assert.ok(n.teras.air < n.mini.air && n.tzip.air < n.mini.air, 'heavy cars turn slowly in the air');
+});
+
+test('the cars are a ladder: the Κιτρινάκι is the weakest at everything, a dearer car is better overall', () => {
+  const base = carNumbers(CARS.kitrinaki);
+  for (const c of CAR_LIST.slice(1)) for (const [k, v] of Object.entries(carNumbers(c))) assert.ok(v > base[k], `${c.id} ${k}: ${v.toFixed(2)} is not above ${base[k].toFixed(2)}`);
+  const total = c => Object.values(carStats(c)).reduce((a, b) => a + b);
+  const ladder = CAR_LIST.filter(c => !c.secret).sort((a, b) => a.price - b.price);
+  ladder.slice(1).forEach((c, i) => {
+    assert.ok(total(c) > total(ladder[i]), `${c.id} ${total(c).toFixed(2)} vs ${ladder[i].id} ${total(ladder[i]).toFixed(2)}`);
+    assert.ok(c.power > ladder[i].power);
+  });
+});
+
+test('reverse is quick: over 35 km/h for the Κιτρινάκι, over 30 for every car', () => {
+  for (const c of CAR_LIST) {
+    const run = new Run({ id: 't', start: { x: 0, y: 0 }, killY: -20, pieces: [{ type: 'flat', len: 300 }] }, c, { startX: 250 });
+    drive(run, { gas: false, brake: true }, () => false, 6);
+    assert.ok(-run.car.forwardSpeed * 3.6 > (c.id === 'kitrinaki' ? 35 : 30), `${c.id}: ${(-run.car.forwardSpeed * 3.6).toFixed(0)} km/h`);
+  }
 });
 
 test('every upgrade level makes its stat better', () => {
@@ -73,4 +91,11 @@ test('loops: every car, fully upgraded, gets round at any entry speed (bevelled 
       }
     }
   }
+});
+
+test('the last level: a fully upgraded Κιτρινάκι beats it, one without upgrades does not', () => {
+  const last = LEVEL_LIST[LEVEL_LIST.length - 1];
+  assert.equal(last.id, '6-8');
+  assert.equal(playLevel(last, applyUpgrades(CARS.kitrinaki, MAXED)).state, 'finished');
+  assert.notEqual(playLevel(last, CARS.kitrinaki).state, 'finished');
 });

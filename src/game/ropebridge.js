@@ -6,15 +6,23 @@
 // bridge as a wave and comes back from the ends. The timbers are kinematic bodies that follow this
 // simulation, so it stays stable whatever the car weighs, and it is the same on every run (ghosts
 // and the daily track need that). As neighbours share a knot there are never steps between timbers.
+//
+// The deck hangs in a deep curve, so a car that comes in fast flies off the ramp and drops onto it. The ropes
+// hold a landing of `strength` m/s (times how much harder than the Κιτρινάκι the car lands: suspension helps);
+// a harder one snaps them and the timbers fall, and so does racing over it at more than RACE times that. So: slow
+// down before the bridge.
 
 import { Polygon } from '../physics/shapes.js';
 import { GROUND, CAR } from './layers.js';
 import { groundAt } from './terrain.js';
 import { surfaceOpts } from './surfaces.js';
+import { LANDING } from '../cars/specs.js';
 
 const THICK = 0.24;          // m
 const TIMBER = 1.05;         // m from knot to knot
-const SAG = 0.05;            // rest sag as a share of the length
+const SAG = 0.12;            // rest sag as a share of the length
+export const STRENGTH = 7.5; // m/s of landing the ropes hold with a new Κιτρινάκι
+export const RACE = 1.9;
 // Per unit of timber mass: neighbour pull, pull to the rest place, damping (whole bridge / between
 // neighbours). push: m/s² the full weight of a 340 kg car gives a knot (√ of the mass for others)
 // yield: s the ropes take to feel a load; without it heavy wheels and deck rock each other for ever
@@ -28,11 +36,11 @@ export const LOOSE = { uneven: 0.04, tip: 1, wind: 0.7 };
 // The deck writhes: a wave of `high` m runs along it, `turn` rad per knot (about three wheelbases long, so
 // it lifts the nose and the tail of a car in turn) and `speed` rad/s (negative: towards the car). It
 // dies out over `ends` knots at both ends.
-export const SWAY = { high: 0.35, turn: 0.95, speed: -3, ends: 7 };
+export const SWAY = { high: 0.45, turn: 0.95, speed: -3, ends: 7 };
 // The ropes at the sides hold a car that tips over: beyond `free` rad from the slope of the deck they turn
 // it back (rad/s² per rad, damping per s), and they never let it spin faster than `spin` rad/s, or it would
 // leave the bridge tumbling. Only while it touches the bridge, so flips in the air stay free.
-export const RAIL = { free: 0.5, pull: 90, damp: 7, spin: 4, past: 7 };   // past: m beyond the ends (the ramps)
+export const RAIL = { free: 0.8, pull: 50, damp: 7, spin: 4, past: 7 };   // past: m beyond the ends (the ramps)
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -42,6 +50,8 @@ export class RopeBridge {
     const left = groundAt(terrain, d.x - 0.05).y, right = groundAt(terrain, d.x + d.len + 0.05).y;
     this.x = d.x;
     this.pitch = d.len / n;
+    this.strength = d.strength ?? STRENGTH;
+    this.broken = false;
     this.last = -1;                          // last timber a wheel came onto (for the creaks)
     // n + 1 knots; q = way from rest, v = its speed. The first and the last are tied to the ground.
     this.knots = Array.from({ length: n + 1 }, (_, j) => {
@@ -74,7 +84,28 @@ export class RopeBridge {
     if (over) c.applyTorque(-c.inertia * (RAIL.pull * over + RAIL.damp * c.w));
   }
 
+  // Snaps when the car has just landed on a timber harder than the ropes hold, or races over it.
+  checkLoad(run) {
+    const { car } = run, holds = this.strength * (car.spec.maxLanding ?? LANDING.base) / LANDING.base;
+    const on = this.timbers.find(b => b.contacts.some(c => c.bodyA.userData?.car || c.bodyB.userData?.car));
+    if (!on || car.state !== 'driving') return;
+    // Weak gravity makes softer landings.
+    const landing = car.landed && this.timbers.includes(car.landed.on) ? car.landed.speed : 0;
+    if (landing <= holds * (-run.world.gy / 9.81) ** 0.15 && Math.abs(car.forwardSpeed) <= RACE * holds) return;
+    this.broken = true;
+    run.events.push({ type: 'snap', x: on.x, y: on.y });
+    this.timbers.forEach((b, i) => {
+      b.type = 'dynamic';
+      b.setMass(8, 1.5);                     // light: they must not carry the car
+      b.vx = 0; b.vy = 0;
+      b.w = (i % 2 ? 1 : -1) * (0.5 + (i % 5) * 0.4);
+    });
+  }
+
   update(dt, run) {
+    if (this.broken) return;
+    this.checkLoad(run);
+    if (this.broken) return;
     this.holdCar(run.car);
     const { knots, timbers } = this, n = timbers.length, mass = run.car.bodies.reduce((m, b) => m + b.mass, 0);
     const weight = -run.world.gy * mass * dt, push = ROPE.push * Math.sqrt(mass / 340);

@@ -86,7 +86,7 @@ const lv1 = () => {
   t.draw(12, { back: 28 }).coin(-6, 2).flat(30);
   t.row(0, 20, 4, 1).add({ type: 'bumps', len: 30, height: 0.3, count: 7 }).flat(20);
   t.add({ type: 'hill', len: 40, height: 2 }).flat(80);
-  return t.done({ id: '6-1', name: 'Πρώτη λάβα', killY: -25, targetTime: 57 });
+  return t.done({ id: '6-1', name: 'Πρώτη λάβα', killY: -25 });
 };
 
 const lv2 = () => {
@@ -106,7 +106,7 @@ const lv2 = () => {
   t.lift(5).coin(-3, 5).flat(12);
   t.obj({ type: 'bridge', len: 30, delay: 0.3, x: t.x }).add({ type: 'gap', len: 30 }).row(-30, 30, 6, 1.2).flat(25);
   t.add({ type: 'bumps', len: 30, height: 0.35, count: 8 }).flat(80);
-  return t.done({ id: '6-2', name: 'Γέφυρες φωτιάς', killY: -30, targetTime: 71 });
+  return t.done({ id: '6-2', name: 'Γέφυρες φωτιάς', killY: -30 });
 };
 
 const lv3 = () => {
@@ -116,7 +116,7 @@ const lv3 = () => {
   t.obj({ type: 'spring', speed: 10, x: t.x }).add({ type: 'gap', len: 8, rise: 3 }).coin(-4, 5.5).flat(30);
   t.piston(4).coin(-3, 5).flat(30);
   t.add({ type: 'steps', len: 24, rise: 3.6, count: 14 }).flat(20).row(-20, 20, 4, 1);
-  t.gate(3).flat(30);
+  t.gate(4).flat(30);
   t.lava(2.4, 10, { hi: 4.4 }).flat(14);
   t.obj({ type: 'spring', speed: 11, x: t.x }).add({ type: 'gap', len: 8, rise: 3 }).coin(-4, 6).flat(26);
   t.lift(7, 7).coin(-3, 5).flat(24);
@@ -125,7 +125,7 @@ const lv3 = () => {
   t.add({ type: 'steps', len: 24, rise: -3.6, count: 14 }).flat(20);
   t.add({ type: 'bumps', len: 30, height: 0.35, count: 8 }).flat(30);
   t.add({ type: 'hill', len: 40, height: 3 }).flat(80);
-  return t.done({ id: '6-3', name: 'Ατμοί και ελατήρια', killY: -30, targetTime: 73 });
+  return t.done({ id: '6-3', name: 'Ατμοί και ελατήρια', killY: -30 });
 };
 
 const lv4 = () => {
@@ -146,7 +146,7 @@ const lv4 = () => {
   t.draw(14, { back: 28, time: 1.6, open: 4 }).flat(20);
   t.add({ type: 'bumps', len: 30, height: 0.35, count: 8 }).flat(20);
   t.add({ type: 'kicker', len: 12, rise: 3.2 }).add({ type: 'gap', len: 20, rise: -3 }).coin(-8, 7).add({ type: 'landing', len: 24, drop: 5 }).row(8, 30, 5, 1.2).flat(80);
-  return t.done({ id: '6-4', name: 'Ο κρατήρας', killY: -30, targetTime: 85 });
+  return t.done({ id: '6-4', name: 'Ο κρατήρας', killY: -30 });
 };
 
 const lv5 = () => {
@@ -164,7 +164,7 @@ const lv5 = () => {
   t.draw(14, { back: 28, time: 1.6, open: 4 }).coin(-7, 2).flat(24);
   t.add({ type: 'bumps', len: 30, height: 0.4, count: 8 }).flat(40);
   t.lava(2.4, 18, { depth: 2.4, hi: 5 }).flat(80);
-  return t.done({ id: '6-5', name: 'Τραμπάλες και λάβα', killY: -30, targetTime: 62 });
+  return t.done({ id: '6-5', name: 'Τραμπάλες και λάβα', killY: -30 });
 };
 
 const lv6 = () => {
@@ -173,7 +173,7 @@ const lv6 = () => {
   t.add({ type: 'hill', len: 30, height: 2 }).flat(14);
   t.lava(2.2, 13, { hi: 4 }).flat(14);
   t.rise(22, 1, 7).row(-22, 20, 4, 1.2).flat(14).cp();
-  t.gate(3).flat(20);
+  t.gate(5).flat(20);
   t.draw(24, { back: 30, time: 2, open: 5 }).row(-10, 20, 4, 1.2).flat(14);
   t.lava(2.4, 15, { depth: 2, hi: 4.6 }).flat(16);
   t.lift(6).coin(-3, 5.5).flat(14);
@@ -181,7 +181,7 @@ const lv6 = () => {
   t.rise(22, 1, 8).flat(40);
   t.lava(2.4, 15, { hi: 4.6 }).flat(20);
   t.add({ type: 'bumps', len: 30, height: 0.35, count: 8 }).flat(80);
-  return t.done({ id: '6-6', name: 'Ιπτάμενες πέτρες', killY: -30, targetTime: 80 });
+  return t.done({ id: '6-6', name: 'Ιπτάμενες πέτρες', killY: -30 });
 };
 
 const lv7 = () => {
@@ -189,7 +189,7 @@ const lv7 = () => {
   t.obj({ type: 'boost', len: 14, accel: 14, maxSpeed: 30, x: 30 });
   t.flat(50).lava(2.4, 16, { hi: 4.6 }).flat(16);
   t.add({ type: 'loop', radius: 4 }).flat(16);
-  t.draw(20, { back: 28, time: 1.8, open: 4.5 }).row(-10, 20, 4, 1.2).flat(14);
+  t.draw(20, { back: 28, time: 1.8, open: 4.5 }).row(-10, 20, 4, 1.2).flat(40);
   t.lava(2.4, 14, { depth: 2, hi: 4.4 }).flat(8);
   t.lava(2.4, 14, { hi: 4.4 }).flat(16);
   t.lift(7, 7).coin(-3, 6).flat(16);
@@ -206,7 +206,7 @@ const lv7 = () => {
   t.add({ type: 'bumps', len: 30, height: 0.4, count: 8 }).flat(20);
   t.obj({ type: 'boost', len: 18, accel: 16, maxSpeed: 34, x: t.x - 6 });
   t.add({ type: 'kicker', len: 12, rise: 3 }).add({ type: 'gap', len: 36, rise: -2 }).coin(-16, 7).add({ type: 'landing', len: 24, drop: 5 }).row(8, 40, 6, 1).flat(80);
-  return t.done({ id: '6-7', name: 'Δρόμος της φωτιάς', killY: -35, targetTime: 107 });
+  return t.done({ id: '6-7', name: 'Δρόμος της φωτιάς', killY: -35 });
 };
 
 const lv8 = () => {
@@ -229,33 +229,45 @@ const lv8 = () => {
   t.draw(18, { back: 30, time: 1.6, open: 3.8 }).row(-8, 16, 3, 1.2).flat(12);
   t.piston(3).coin(-3, 4.5).flat(18);
   t.add({ type: 'steps', len: 30, rise: 4.5, count: 20 }).flat(14);
-  t.gate(3).flat(16).cp(-22);
+  t.gate(5).flat(16).cp(-22);
   t.add({ type: 'loop', radius: 5 }).flat(20);
   t.lava(2.6, 18, { depth: 2.5, hi: 5 }).flat(20);
   t.obj({ type: 'boost', len: 22, accel: 18, maxSpeed: 38, x: t.x });
   t.flat(40).add({ type: 'kicker', len: 14, rise: 3.5 }).add({ type: 'gap', len: 40, rise: -4 }).coin(-20, 7).coin(-14, 7.5).add({ type: 'landing', len: 44, drop: 8 }).row(10, 50, 8, 1).flat(70);
-  return t.done({ id: '6-8', name: 'Το Μεγάλο Ηφαίστειο', killY: -35, targetTime: 140 });
+  return t.done({ id: '6-8', name: 'Το Μεγάλο Ηφαίστειο', killY: -35 });
 };
 
 const RAW = [lv1(), lv2(), lv3(), lv4(), lv5(), lv6(), lv7(), lv8()];
 
 // Big climbs that need an upgrade (levels/gates.js), inserted before each level's final straight:
-// level id → [need, level, targetTime].
+// level id → [need, level, surface?].
 const CLIMBS = {
-  '6-2': ['engine', 2, 100],
-  '6-5': ['engine', 2, 92],
-  '6-7': ['engine', 2, 136],
+  '6-2': ['grip', 4, 'glass'],
+  '6-5': ['grip', 5, 'glass'],
+  '6-7': ['grip', 5, 'glass'],
 };
-// Cliffs that need the suspension upgrade: [level, targetTime].
+// Cliffs that need the suspension upgrade: level.
 const CLIFFS = {
-  '6-1': [3, 77],
-  '6-4': [4, 106],
+  '6-1': 4,
+  '6-4': 5,
+  '6-8': 5,
 };
-// Rope bridges (levels/gates.js withRope): level id → [x, length, targetTime].
+// Rope bridges (levels/gates.js withRope): level id → [x, length].
 const ROPES = {
-  '6-3': [830.4, 30, 77],
-  '6-5': [604, 34, 97],
-  '6-6': [779.9, 36, 89],
-  '6-8': [1317.9, 40, 150],
+  '6-3': [834.5, 30],
+  '6-5': [604, 34],
+  '6-6': [786.1, 36],
+  '6-8': [1324.1, 40],
 };
-export const WORLD6 = RAW.map(l => withExtras(l, { climbs: CLIMBS, cliffs: CLIFFS, ropes: ROPES }));
+// Bridges that are down only while their plate is pressed, and springs in front of walls: level id → [x, …].
+const HOLDS = {
+  '6-1': [341],
+  '6-4': [424.5],
+  '6-8': [1102.1],
+};
+const SPRINGS = {
+  '6-3': [186.5],
+  '6-6': [548.1],
+  '6-8': [633.5],
+};
+export const WORLD6 = RAW.map(l => withExtras(l, { climbs: CLIMBS, cliffs: CLIFFS, ropes: ROPES, holds: HOLDS, springs: SPRINGS }));

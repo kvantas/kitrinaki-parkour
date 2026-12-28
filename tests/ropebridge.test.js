@@ -1,11 +1,12 @@
-// Rope bridges: they sway under the car, throw it up at both ends, and never drop it.
+// Rope bridges: they hang deep and sway under the car, carry one that comes slowly, and snap under one that lands on them hard.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Run, STEP } from '../src/game/run.js';
 import { botInput } from '../src/game/bot.js';
 import { CARS, CAR_LIST } from '../src/cars/specs.js';
 import { applyUpgrades } from '../src/cars/upgrades.js';
-import { ropePieces } from '../src/levels/gates.js';
+import { ropePieces, HARD } from '../src/levels/gates.js';
+import { lossCause } from '../src/game/needs.js';
 import { LEVELS, LEVEL_LIST } from '../src/levels/index.js';
 import { dropStaleGhosts, trackMark } from '../src/minigames/ghost.js';
 
@@ -30,37 +31,42 @@ function cross(car, speed, gravity) {
   return { ...out, rock: Math.sqrt(spin / steps), state: run.state, x: run.car.chassis.x };
 }
 
-test('every car gets over, slowly or fast, on Earth and on the Moon', () => {
-  for (const car of CAR_LIST) for (const speed of [4, 10, 18]) for (const gravity of [9.81, 3.24]) {
+test('every car gets over slowly, on Earth and on the Moon', () => {
+  for (const car of CAR_LIST) for (const speed of [4, 5.5]) for (const gravity of [9.81, 3.24]) {
     const r = cross(car, speed, gravity);
     assert.ok(r.state === 'playing' && r.x > END + 45, `${car.id} at ${speed} m/s, g ${gravity}: ${r.state} at ${(r.x - START).toFixed(0)} m`);
   }
 });
 
-test('at speed every car jumps at the start and at the end, and is shaken in between', () => {
-  for (const car of CAR_LIST) {
-    const r = cross(car, 18);
-    assert.ok(r.jumps[0] > 0.4 && r.jumps[1] > 0.3, `${car.id}: jumps ${r.jumps.map(j => j.toFixed(2))} s`);
-    assert.ok(r.rock > 1 && r.sink > 0.3, `${car.id}: rocks at ${r.rock.toFixed(2)} rad/s, deck sinks ${r.sink.toFixed(2)} m`);
-    const slow = cross(car, 5).rock;   // the deck writhes by itself, so slow cars rock as well
-    assert.ok(slow > 1, `${car.id} slowly: rocks at ${slow.toFixed(2)} rad/s`);
+test('the deck hangs deep and shakes the car', () => {
+  const knots = new Run(level(), CARS.kitrinaki).objects[0].knots.map(k => k.rest);
+  assert.ok(Math.min(...knots) < knots[0] - 3, `sags ${(knots[0] - Math.min(...knots)).toFixed(1)} m over ${LEN} m`);
+  for (const car of CAR_LIST) { const r = cross(car, 5.5); assert.ok(r.rock > 0.8 && r.sink > 0.2, `${car.id}: rocks at ${r.rock.toFixed(2)} rad/s, deck sinks ${r.sink.toFixed(2)} m`); }
+});
+
+test('a new Κιτρινάκι flat out lands on it too hard: the ropes snap and it falls', () => {
+  for (const speed of [15, 18]) {
+    const run = new Run(level(), CARS.kitrinaki);
+    while (run.state === 'playing' && run.time < 30 && run.car.chassis.x < END + 20) { const b = botInput({ ...run, objects: [], trackDef: {}, car: run.car, terrain: run.terrain }); run.setInput(b.gas && run.car.forwardSpeed < speed, b.brake); run.fixedUpdate(STEP); }
+    assert.ok(run.objects[0].broken, `${speed} m/s`);
+    assert.equal(run.car.cause, 'fall');
+    assert.equal(lossCause(run), 'rope');
   }
 });
 
-test('fully upgraded cars flat out are not flipped by the end of the deck', () => {
-  for (const car of CAR_LIST) for (const speed of [20, 26]) {
-    const spec = applyUpgrades(car, { engine: 5, grip: 5, suspension: 5, air: 5 });
-    if (speed > spec.engine.maxWheelSpeed * spec.wheels[0].radius + 2) continue;
-    const run = new Run(level(), spec, { startX: 40 });
-    for (const b of run.car.bodies) b.vx = speed;
-    for (const w of run.car.wheels) w.body.w = -speed / w.radius;
-    for (let i = 0; i < 120 * 20 && run.state === 'playing' && run.car.chassis.x < END + 70; i++) {
-      const b = botInput(run);
-      run.setInput(b.gas || (!run.car.airborne && run.car.chassis.x < END), b.brake);
-      run.fixedUpdate(STEP);
+test('better suspension holds a harder landing, and each world has weaker ropes and a deeper deck', () => {
+  const breaksAt = spec => {   // m/s straight down onto the middle
+    for (let v = 4; v < 20; v += 0.25) {
+      const run = new Run(level(), spec, { startX: 40 }), dx = START + LEN / 2 - run.car.chassis.x;
+      for (const b of run.car.bodies) { b.x += dx; b.y += 3; b.updateTransform(); }
+      for (let i = 0; i < 240 && !run.car.landed; i++) { for (const b of run.car.bodies) b.vy = -v; run.fixedUpdate(STEP); }
+      if (run.objects[0].broken) return v;
     }
-    assert.equal(run.state, 'playing', `${car.id} at ${speed} m/s: ${run.car.cause} at ${(run.car.chassis.x - END).toFixed(0)} m past the end`);
-  }
+    return 20;
+  };
+  const at = [0, 3, 5].map(s => breaksAt(applyUpgrades(CARS.kitrinaki, { suspension: s })));
+  assert.ok(at[0] < at[1] && at[1] < at[2], `breaks at ${at} m/s`);
+  for (let w = 2; w <= 6; w++) assert.ok(HARD[w].sag > HARD[w - 1].sag && HARD[w].strength < HARD[w - 1].strength);
 });
 
 test('a car parked in the middle is rocked but stays on, whatever it weighs', () => {

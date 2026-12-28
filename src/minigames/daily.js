@@ -1,10 +1,11 @@
 // Daily challenge: a generated level seeded by the local date (the same for everybody on the
-// same day), with a goal picked from the seed. Unlimited attempts; the goal pays once per day.
+// same day), with a goal picked from the seed. Unlimited attempts; the goal pays once per day (coins and a spin of the wheel).
 
 import { MiniGame } from './base.js';
 import { generateTrack } from '../game/generator.js';
 import { mulberry32, pick } from '../core/rng.js';
 import { earn } from '../game/progress.js';
+import { addTickets } from '../game/wheel.js';
 import { t } from '../core/i18n.js';
 
 export const DAILY_REWARD = 100;
@@ -62,7 +63,8 @@ export class Daily extends MiniGame {
     if (!goalMet(this.goal, r)) return { title: t('Σχεδόν!'), lines: [this.goal.text, t('Δοκίμασε ξανά!')], earned: 0, record: false };
     const first = daily.lastDone !== this.seed;
     daily.lastDone = this.seed;
-    const lines = [this.goal.text, t(first ? 'Στόχος επιτεύχθηκε!' : 'Το έπαιρνες ήδη σήμερα.'), t`Νέα πρόκληση σε ${countdownText(now)}`];
+    if (first) addTickets(save, 1);
+    const lines = [this.goal.text, t(first ? 'Στόχος επιτεύχθηκε! +1 γύρος στον τροχό' : 'Το έπαιρνες ήδη σήμερα.'), t`Νέα πρόκληση σε ${countdownText(now)}`];
     return { title: t('Τερμάτισες!'), lines, earned: first ? earn(save, DAILY_REWARD) : 0, record: false };
   }
 }

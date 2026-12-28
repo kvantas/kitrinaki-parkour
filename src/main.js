@@ -28,7 +28,9 @@ import * as fullscreen from './ui/fullscreen.js';
 import { fitScale, needsRotate, viewWidth } from './ui/layout.js';
 import { setupPedals, detectTouch } from './ui/touch.js';
 import { Tutorial, hintText, wantsTutorial } from './game/tutorial.js';
-import { gateTip, gateAdvice, landingAdvice, contraptionTip } from './game/needs.js';
+import { gateTip, gateAdvice, landingAdvice, lossCause, contraptionTip } from './game/needs.js';
+import { spin } from './game/wheel.js';
+import { checkMissions } from './game/missions.js';
 import { enterCode } from './game/codes.js';
 
 const canvas = document.getElementById('game');
@@ -174,12 +176,14 @@ function endRun() {
 
 // Pays what the run or purchase just unlocked and shows a toast for each. Call before persist().
 function awards() {
-  for (const a of checkAchievements(save)) {
+  const toast = html => {
     const el = document.createElement('div');
-    el.innerHTML = withIcons(`🏆 ${t(a.name)} +● ${a.reward}`);
+    el.innerHTML = withIcons(html);
     toastsEl.append(el);
     setTimeout(() => el.remove(), 3000);
-  }
+  };
+  for (const a of checkAchievements(save)) toast(`🏆 ${t(a.name)} +● ${a.reward}`);
+  for (const m of checkMissions(save)) toast(`✔ ${m.text} +● ${m.reward} +1 🎡`);
 }
 
 // The title screen, preceded by the daily gift when today's is not claimed yet.
@@ -207,7 +211,7 @@ function finishRun() {
   awards();
   persist();
   flag = run.checkpoint;
-  if (!r.finished) return setMode('lost', { hasFlag: !!flag, advice: gateAdvice(gateFail, save, carUsed) ?? landingAdvice(run.car.cause) });
+  if (!r.finished) return setMode('lost', { hasFlag: !!flag, advice: gateAdvice(gateFail, save, carUsed) ?? landingAdvice(lossCause(run)) });
   const next = nextLevelId(levelId);
   setMode('results', { r, rec, total: save.coins, hasNext: !!next && isUnlocked(save, next), nextId: next });
 }
@@ -237,7 +241,21 @@ function act(name, arg) {
   switch (name) {
     case 'title': return toTitle();
     case 'loginDone': return enterMenu('title');
-    case 'worlds': case 'trophies': return enterMenu(name);
+    case 'worlds': case 'trophies': case 'wheel': return enterMenu(name);
+    case 'spin': {   // paid and saved at once; the wheel only shows it
+      const res = spin(save, dateSeed(), Math.random);
+      if (!res) return;
+      persist();
+      return menus.refresh({ spin: res, won: 0 });
+    }
+    case 'tick': return audio.click();
+    case 'spinDone': {
+      const { spin: res } = menus.data;
+      audio.fanfare();
+      menus.refresh({ spin: null, rest: res.index, won: res.coins }, 'spin');
+      awards();
+      return persist();
+    }
     case 'codes': return enterMenu('codes', { code: '' });
     case 'digit': {
       const code = (menus.data.code + arg).slice(0, 4);

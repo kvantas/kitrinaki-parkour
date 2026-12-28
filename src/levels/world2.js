@@ -59,7 +59,7 @@ const g1 = jumpGate(1), g2 = jumpGate(2);
 
 const RAW = [
   // 2-1: boost pads, gently, and the first launch button.
-  level({ id: '2-1', name: 'Καυτή άμμος', killY: -20, targetTime: 62 }, [
+  level({ id: '2-1', name: 'Καυτή άμμος', killY: -20 }, [
     { type: 'flat', len: 40, surface: 'asphalt' },
     { type: 'flat', len: 30, at: 'a' },
     { type: 'hill', len: 40, height: 2 },
@@ -103,7 +103,7 @@ const RAW = [
   })),
 
   // 2-2: dunes, a drawbridge and a launch button before the big jumps.
-  level({ id: '2-2', name: 'Θεόρατες θίνες', killY: -25, targetTime: 77 }, [
+  level({ id: '2-2', name: 'Θεόρατες θίνες', killY: -25 }, [
     { type: 'flat', len: 40, surface: 'asphalt' },
     { type: 'hill', len: 50, height: 3, at: 'd1' },
     { type: 'hill', len: 60, height: 4.5, at: 'd2' },
@@ -150,7 +150,7 @@ const RAW = [
   })),
 
   // 2-3: ruined steps, a lift up a ruined wall, and the first engine gate (level 1).
-  level({ id: '2-3', name: 'Ερείπια στην άμμο', killY: -25, targetTime: 84 }, [
+  level({ id: '2-3', name: 'Ερείπια στην άμμο', killY: -25 }, [
     { type: 'flat', len: 40, surface: 'asphalt' },
     { type: 'bumps', len: 40, height: 0.3, count: 10, at: 'bm1' },
     { type: 'flat', len: 20 },
@@ -195,7 +195,7 @@ const RAW = [
   })),
 
   // 2-4: a crumbling bridge, a timed drawbridge, a launch button and a lava ravine.
-  level({ id: '2-4', name: 'Σαθρή γέφυρα', killY: -30, targetTime: 65 }, [
+  level({ id: '2-4', name: 'Σαθρή γέφυρα', killY: -30 }, [
     { type: 'flat', len: 40, surface: 'asphalt' },
     { type: 'hill', len: 50, height: 3 },
     { type: 'flat', len: 20, surface: 'rock' },
@@ -245,7 +245,7 @@ const RAW = [
   })),
 
   // 2-5: the old road: asphalt boost chains, big lava jumps, a launch button and a timed bridge.
-  level({ id: '2-5', name: 'Ο παλιός δρόμος', killY: -30, targetTime: 65 }, [
+  level({ id: '2-5', name: 'Ο παλιός δρόμος', killY: -30 }, [
     { type: 'flat', len: 50, surface: 'asphalt' },
     { type: 'flat', len: 20, surface: 'asphalt', at: 'b1' },
     ...jump('k1', 2, 26, 2, 0, 8, 'lava'),
@@ -294,7 +294,7 @@ const RAW = [
   })),
 
   // 2-6: loops in the desert, an elevator and the second engine gate (level 2).
-  level({ id: '2-6', name: 'Κύκλος στο σύννεφο σκόνης', killY: -30, targetTime: 72 }, [
+  level({ id: '2-6', name: 'Κύκλος στο σύννεφο σκόνης', killY: -30 }, [
     { type: 'flat', len: 40, surface: 'asphalt' },
     { type: 'hill', len: 40, height: 3 },
     { type: 'flat', len: 30, surface: 'asphalt' },
@@ -342,7 +342,7 @@ const RAW = [
   })),
 
   // 2-7: bridges, drawbridges, lifts and lava ravines.
-  level({ id: '2-7', name: 'Φαράγγι του ήλιου', killY: -40, targetTime: 85 }, [
+  level({ id: '2-7', name: 'Φαράγγι του ήλιου', killY: -40 }, [
     { type: 'flat', len: 40, surface: 'asphalt' },
     { type: 'hill', len: 50, height: 4 },
     ...draw('db1', 16, 28),
@@ -371,7 +371,7 @@ const RAW = [
   ], m => ({
     objects: [
       bridgeAt(m, 'db1', 16, 28, 1.6, 6),
-      { type: 'boost', x: m.b1 + 2, len: 14, accel: 15, maxSpeed: 31 },
+      { type: 'boost', x: m.b1 + 2, len: 14, accel: 20, maxSpeed: 32 },
       { type: 'piston', x: m.p1 },
       { type: 'bridge', x: m.br2 + 12, len: 26, delay: 0.55 },
       { type: 'bridge', x: m.br3 + 12, len: 20, delay: 0.5 },
@@ -397,7 +397,7 @@ const RAW = [
   })),
 
   // 2-8: boss, «Η Σφίγγα» — every contraption, an engine gate and a huge boosted lava jump.
-  level({ id: '2-8', name: 'Η Σφίγγα', killY: -40, targetTime: 142 }, [
+  level({ id: '2-8', name: 'Η Σφίγγα', killY: -40 }, [
     { type: 'flat', len: 40, surface: 'asphalt' },
     { type: 'hill', len: 50, height: 4 },
     { type: 'hill', len: 60, height: 5.5 },
@@ -474,20 +474,29 @@ const RAW = [
 ];
 
 // Big climbs that need an upgrade (levels/gates.js), inserted before each level's final straight:
-// level id → [need, level, targetTime].
+// level id → [need, level, surface?].
 const CLIMBS = {
-  '2-4': ['engine', 1, 107],
-  '2-7': ['engine', 2, 124],
+  '2-4': ['engine', 2],
+  '2-7': ['engine', 2],
 };
-// Cliffs that need the suspension upgrade: [level, targetTime].
+// Cliffs that need the suspension upgrade: level.
 const CLIFFS = {
-  '2-2': [1, 95],
-  '2-5': [2, 87],
+  '2-2': 1,
+  '2-5': 2,
 };
-// Rope bridges (levels/gates.js withRope): level id → [x, length, targetTime].
+// Rope bridges (levels/gates.js withRope): level id → [x, length].
 const ROPES = {
-  '2-3': [378.4, 30, 90],
-  '2-6': [530.8, 34, 77],
-  '2-8': [1274.3, 40, 144],
+  '2-3': [378.4, 30],
+  '2-6': [530.8, 34],
+  '2-8': [1274.3, 40],
 };
-export const WORLD2 = RAW.map(l => withExtras(l, { climbs: CLIMBS, cliffs: CLIFFS, ropes: ROPES }));
+// Bridges that are down only while their plate is pressed, and springs in front of walls: level id → [x, …].
+const HOLDS = {
+  '2-2': [581.5],
+  '2-6': [149],
+};
+const SPRINGS = {
+  '2-1': [367.5],
+  '2-7': [403.5],
+};
+export const WORLD2 = RAW.map(l => withExtras(l, { climbs: CLIMBS, cliffs: CLIFFS, ropes: ROPES, holds: HOLDS, springs: SPRINGS }));

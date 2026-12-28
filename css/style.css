@@ -128,6 +128,7 @@ body {
 
 /* The in-game display is drawn on the canvas (render/hud.js). The help line, the pause button and sound toggle only exist while playing. */
 #stage[data-mode="title"] :is(#help, #pause, #tools, #tip),
+#stage[data-mode="wheel"] :is(#help, #pause, #tools, #tip),
 #stage[data-mode="login"] :is(#help, #pause, #tools, #tip),
 #stage[data-mode="trophies"] :is(#help, #pause, #tools, #tip),
 #stage[data-mode="worlds"] :is(#help, #pause, #tools, #tip),
@@ -256,7 +257,9 @@ body {
 #stage[data-mode="ghosts"] :is(#help, #pause, #tools, #tip) { display: none; }
 #stage[data-mode="miniresults"] #pause { display: none; }
 
-.minis { grid-template-columns: repeat(2, 16em); }
+.minis { grid-template-columns: repeat(3, 11.5em); }
+.menu .minis button.card { white-space: normal; justify-content: space-between; min-height: 3.6em; }
+.medals { margin: 0.1em 0; font-size: 1.3em; }
 .menu button.card b { font-size: 1.05em; }
 .scroll { max-height: 11em; overflow-y: auto; padding: 0.3em; }
 
@@ -264,6 +267,22 @@ body {
 #title .row { display: grid; grid-template-columns: 1fr 1fr; }
 #title .row .wide { grid-column: span 2; }
 #title .tip { margin: 0.7em 0 0; font-size: 0.8em; }
+
+/* The lucky wheel and the missions */
+#wheel { padding: 0.5em 0.9em; }
+#wheel h2 { margin: 0 0 0.3em; font-size: 1.2em; }
+#wheel h3 { margin: 0.5em 0 0.1em; font-size: 0.9em; color: #ffd21f; }
+.wcols { display: flex; gap: 1em; align-items: center; text-align: left; }
+#wheelcv { width: 14.5em; height: 14.5em; image-rendering: pixelated; }
+.wright { width: 15em; white-space: normal; }
+.wright .wide { width: 100%; }
+.won { margin: 0 0 0.2em; font-size: 1.1em; text-align: center; }
+.mission { display: grid; grid-template-columns: 1fr auto; gap: 0.1em 0.5em; margin: 0.35em 0; font-size: 0.75em; }
+.mission b { color: #ffd21f; }
+.mission .pbar { grid-column: span 2; }
+#wheel .note { color: #c8c0d8; font-size: 0.65em; }
+.badge { display: inline-block; min-width: 1.4em; padding: 0 0.3em; font-style: normal; font-size: 0.8em; color: #fff; background: #d03020; box-shadow: 0 0 0 0.12em #000; }
+.power { color: #7dff8a; font-size: 0.85em; }
 
 /* ---- Meta: toasts, daily gift, trophies ---- */
 #toasts { position: absolute; top: 0.4em; left: 0; right: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 0.25em; pointer-events: none; }

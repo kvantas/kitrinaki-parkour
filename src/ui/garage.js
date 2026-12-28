@@ -3,7 +3,7 @@
 
 import { CAR_LIST } from '../cars/specs.js';
 import { UPGRADES, MAX_LEVEL, STAT_NAMES, carStats } from '../cars/upgrades.js';
-import { carUnlocked, owns, buyCar, selectCar, upgradeLevel, nextUpgradePrice, buyUpgrade, carSpecFor } from '../game/shop.js';
+import { carUnlocked, owns, buyCar, selectCar, upgradeLevel, nextUpgradePrice, buyUpgrade, carSpecFor, powerOf } from '../game/shop.js';
 import { drawBody, getSprites, wheelFrame, makeCanvas } from '../render/sprites.js';
 import { t } from '../core/i18n.js';
 
@@ -40,13 +40,13 @@ export function html(save, { car: index, flash }) {
   const car = CAR_LIST[index], hidden = !carUnlocked(save, car.id);
   const left = hidden
     ? `<h2>???</h2><p class="desc">${t(car.secret.hint)} — ${Math.min(save.stats[car.secret.stat] ?? 0, car.secret.count)}/${car.secret.count}</p>`
-    : `<h2>${t(car.name)}</h2><p class="desc">${t(car.desc)}</p><div class="stats">${bars(save, car.id)}</div>`;
+    : `<h2>${t(car.name)} <span class="power">⚡${powerOf(save, car.id)}</span></h2><p class="desc">${t(car.desc)}</p><div class="stats">${bars(save, car.id)}</div>`;
   const right = hidden ? `<p class="desc">${t('Μυστικό αμαξάκι!')}</p>`
     : owns(save, car.id) ? `${carAction(save, car)}<div class="ups">${UPGRADES.map(u => upgradeRow(save, car, u, flash)).join('')}</div>`
     : carAction(save, car);
   return `<div class="panel menu" id="garage"><div class="gtop"><h2>${t('Γκαράζ')}</h2><span class="gcoins">● ${save.coins}</span></div>
-    <div class="gcols"><div class="gleft"><div class="gview">${btn('carPrev', '◀ <i class="kbd">Q</i>', { cls: 'step', hint: t('Προηγούμενο') })}
-      <canvas id="preview" width="${PREVIEW.w}" height="${PREVIEW.h}"></canvas>${btn('carNext', '<i class="kbd">E</i> ▶', { cls: 'step', hint: t('Επόμενο') })}</div>${left}</div>
+    <div class="gcols"><div class="gleft"><div class="gview">${btn('carPrev', '◀ <i class="kbd">Q</i>', { cls: 'step mouse', hint: t('Προηγούμενο') })}
+      <canvas id="preview" width="${PREVIEW.w}" height="${PREVIEW.h}"></canvas>${btn('carNext', '<i class="kbd">E</i> ▶', { cls: 'step mouse', hint: t('Επόμενο') })}</div>${left}</div>
     <div class="gright">${right}</div></div>
     <div class="gfoot">${btn('closeGarage', t('Πίσω'))}<p class="hint">&nbsp;</p></div></div>`;
 }

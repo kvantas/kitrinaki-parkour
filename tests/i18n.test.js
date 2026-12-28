@@ -106,9 +106,10 @@ test('no Greek in the English hints and mini-games, and the pixel font can write
   assert.ok(new Run(LEVEL_LIST[0], CAR_LIST[0]).car);
 });
 
-test('the language is kept in the save; old saves stay Greek', () => {
-  assert.equal(defaultSave().settings.lang, 'el');
+test('a new game starts in English; a language in the save is kept', () => {
+  assert.equal(defaultSave().settings.lang, 'en');
   assert.equal(normalize({ settings: { lang: 'en' } }).settings.lang, 'en');
-  assert.equal(normalize({ settings: { muted: true } }).settings.lang, 'el');
-  assert.equal(normalize({ settings: { lang: 'fr' } }).settings.lang, 'el');
+  assert.equal(normalize({ settings: { lang: 'el' } }).settings.lang, 'el');
+  assert.equal(normalize({ settings: { muted: true } }).settings.lang, 'en');
+  assert.equal(normalize({ settings: { lang: 'fr' } }).settings.lang, 'en');
 });

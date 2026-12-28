@@ -24,10 +24,10 @@ function maxAngle(up, v0, lo, hi) { while (hi - lo > 0.05) { const m = (lo + hi)
 const [lo, hi] = surface === 'ice' ? [4, 20] : surface === 'snow' ? [10, 40] : [15, 50];
 const all = k => ({ engine: k, grip: k, suspension: k, air: k });
 const pass = [], fail = [];
-for (let L = 0; L <= 4; L++) {
+for (let L = 0; L <= 5; L++) {
   const p = Math.min(...[0, 3, 5].map(k => maxAngle({ ...all(k), [stat]: L }, 0, lo, hi)));
   const f = Math.max(...[0, 3, 5].map(k => maxAngle({ ...all(k), [stat]: L }, vfail, lo, hi)));
   pass.push(p); fail.push(f);
   console.log(`${surface} ${stat} ${L}: from standstill ≥ ${p.toFixed(2)}°, with ${vfail} m/s run-up ≤ ${f.toFixed(2)}°`);
 }
-for (let L = 1; L <= 4; L++) console.log(`  gate ${L}: ${fail[L - 1].toFixed(2)} < ? < ${pass[L].toFixed(2)}  ${pass[L] > fail[L - 1] ? `→ ${((pass[L] + fail[L - 1]) / 2).toFixed(2)}° (±${((pass[L] - fail[L - 1]) / 2).toFixed(2)})` : '✗ none'}`);
+for (let L = 1; L <= 5; L++) console.log(`  gate ${L}: ${fail[L - 1].toFixed(2)} < ? < ${pass[L].toFixed(2)}  ${pass[L] > fail[L - 1] ? `→ ${((pass[L] + fail[L - 1]) / 2).toFixed(2)}° (±${((pass[L] - fail[L - 1]) / 2).toFixed(2)})` : '✗ none'}`);

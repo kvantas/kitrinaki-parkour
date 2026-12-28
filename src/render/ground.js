@@ -15,6 +15,8 @@ const LOOKS = {
   sand: { fill: '#e8c47c', dark: '#c9a05c', light: '#f6dc9c', rows: ['#f6dc9c', '#eacb88', '#eacb88', '#c9a05c'], deco: sandDeco },
   snow: { fill: '#b8cce0', dark: '#8fa8c4', light: '#e4f0fc', rows: ['#ffffff', '#ffffff', '#eef6ff', '#c8dcf0'], deco: snowDeco },
   ice: { fill: '#6cb8e0', dark: '#4c94c4', light: '#b4e8fc', rows: ['#e8fcff', '#bff0ff', '#9ae0f8', '#6cb8e0'], deco: iceDeco },
+  oil: { fill: '#2c2a3c', dark: '#1c1a2a', light: '#4c4668', rows: ['#b48cf0', '#5cc8d0', '#4c4668', '#1c1a2a'], deco: iceDeco },
+  glass: { fill: '#3a2238', dark: '#221422', light: '#7a4468', rows: ['#ffd0e0', '#c86c94', '#7a3c60', '#221422'], deco: iceDeco },
   asphalt: { fill: '#4a4e58', dark: '#34373e', light: '#62666f', rows: ['#7a7e88', '#5a5e68', '#5a5e68', '#34373e'], deco: asphaltDeco,
     bed: [[7, 6, '#7c7468', 0.4], [13, 2, '#1c1e26', 0.5]] },
   rock: { fill: '#7a7a82', dark: '#56565e', light: '#9a9aa2', rows: ['#a8a8b0', '#8a8a92', '#8a8a92', '#56565e'], deco: rockDeco },

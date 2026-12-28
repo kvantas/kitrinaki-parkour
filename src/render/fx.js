@@ -23,6 +23,8 @@ const SPRAY = {
   ice: { colors: ['#e8fcff', '#ffffff', '#9ae0f8'], rate: 0.5, size: [1, 1], g: 9, drag: 0.5, grow: 0 },
   asphalt: { colors: ['#a0a4ac', '#80848c'], rate: 0.5, wet: { colors: ['#c8d4ec', '#e8f0ff', '#98a8cc'], rate: 1.6, size: [1, 2], g: 11, drag: 0.6, grow: 0 } },
   rock: { colors: ['#9a9aa2', '#7a7a82'], chips: ['#56565e', '#a8a8b0'], rate: 0.6 },
+  oil: { colors: ['#b48cf0', '#5cc8d0', '#4c4668'], rate: 0.5, size: [1, 1], g: 9, drag: 0.5, grow: 0 },
+  glass: { colors: ['#ffd0e0', '#c86c94', '#7a3c60'], rate: 0.5, size: [1, 1], g: 9, drag: 0.5, grow: 0 },
   regolith: { colors: ['#c8c0d8', '#aaa2b8', '#8a8298'], rate: 1, size: [1, 2], g: 3, drag: 0, grow: 0, life: [0.8, 1.5] },   // no air: clean arcs
   metal: { colors: ['#ffe890', '#ffc040'], rate: 0.25, size: [1, 1], g: 12, drag: 0, grow: 0, life: [0.15, 0.3] },
   wood: { colors: ['#d8b48a', '#b08a5a'], rate: 0.3 },
@@ -97,7 +99,7 @@ export class Fx {
       else if (e.type === 'boost') this.streaks(e.x, e.y, 12);
       else if (e.type === 'spring' || e.type === 'piston') this.spring(e);
       else if (e.type === 'hop') for (let i = 0; i < 6; i++) this.dustPuff(e.x, e.y - 0.6, (i % 2 ? 1 : -1) * rnd(1, 4), rnd(0, 0.4));
-      else if (e.type === 'crumble') this.crumble(e);
+      else if (e.type === 'crumble' || e.type === 'snap') this.crumble(e);
       else if (e.type === 'creak' && e.hard > 1.2) this.splinters(e);
     }
   }

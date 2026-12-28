@@ -144,7 +144,7 @@ const p6 = [
 const { at: a6, ay: y6 } = xs(p6);
 
 // ---- 4-7: night shift (gate, timed drawbridge, lifts, buttons) ----
-const G7 = jumpGate(3);
+const G7 = jumpGate(4);
 const p7 = [
   flat(50), gap(16, 'g1'), flat(20),
   flat(12, 'q1'), flat(24),
@@ -184,7 +184,7 @@ const { at: a8, ay: y8 } = xs(p8);
 const RAW = [
   {
     id: '4-1', name: 'Το πρώτο εργοτάξιο',
-    start: { x: 0, y: 0 }, killY: -20, targetTime: 51, surface: 'asphalt',
+    start: { x: 0, y: 0 }, killY: -20, surface: 'asphalt',
     pieces: p1,
     objects: [ferry(a1.g1, 12, y1.g1), draw(a1, 'd1', 12, 18), elev(a1, 'e1'), ferry(a1.g3, 14, y1.g3)],
     coins: [
@@ -201,7 +201,7 @@ const RAW = [
   },
   {
     id: '4-2', name: 'Σκαλωσιές',
-    start: { x: 0, y: 0 }, killY: -25, targetTime: 72, surface: 'asphalt',
+    start: { x: 0, y: 0 }, killY: -25, surface: 'asphalt',
     pieces: p2,
     objects: [bridge(a2.g1, 14, 0.5), bridge(a2.g2, 20, 0.45), pist(a2, 'u1'), bridge(a2.g3, 24, 0.6), elev(a2, 'e1'), bridge(a2.g4, 18, 0.3)],
     coins: [
@@ -219,7 +219,7 @@ const RAW = [
   },
   {
     id: '4-3', name: 'Ο γερανός',
-    start: { x: 0, y: 0 }, killY: -25, targetTime: 67, surface: 'asphalt',
+    start: { x: 0, y: 0 }, killY: -25, surface: 'asphalt',
     pieces: p3,
     objects: [ferry(a3.g1, 16, y3.g1), ferry(a3.g2, 16, y3.g2, { phase: 0.5 }), elev(a3, 'e1'), G3.gate(a3.gt), ferry(a3.g3, 18, y3.g3, { phase: 0.25 }), ferry(a3.g4, 16, y3.g4), ferry(a3.g5, 16, y3.g5, { phase: 0.5 }), pist(a3, 'u1'), ferry(a3.g6, 20, y3.g6, { phase: 0.75 })],
     coins: [
@@ -236,7 +236,7 @@ const RAW = [
   },
   {
     id: '4-4', name: 'Δοκάρια σε ισορροπία',
-    start: { x: 0, y: 0 }, killY: -25, targetTime: 70, surface: 'asphalt',
+    start: { x: 0, y: 0 }, killY: -25, surface: 'asphalt',
     pieces: p4,
     objects: [{ type: 'seesaw', x: a4.q1 }, { type: 'seesaw', x: a4.q2, len: 12, height: 1.5 }, elev(a4, 'e1'), { type: 'seesaw', x: a4.q3 }, draw(a4, 'd1', 14, 20, { time: 1.2, open: 4 }), { type: 'seesaw', x: a4.q4 }, { type: 'seesaw', x: a4.q5 }, { type: 'seesaw', x: a4.q6, len: 14, height: 1.8 }, pist(a4, 'u1'), { type: 'seesaw', x: a4.q7, len: 12, height: 1.5 }],
     coins: [
@@ -253,7 +253,7 @@ const RAW = [
   },
   {
     id: '4-5', name: 'Ο μεγάλος σωλήνας',
-    start: { x: 0, y: 0 }, killY: -25, targetTime: 65, surface: 'asphalt',
+    start: { x: 0, y: 0 }, killY: -25, surface: 'asphalt',
     pieces: p5,
     objects: [{ type: 'spring', x: a5.g1 - 6, speed: 10 }, pist(a5, 'u1'), { type: 'bridge', x: a5.g2, len: 14, delay: 0.4 }, draw(a5, 'd1', 14, 20, { time: 1.2, open: 4 }), elev(a5, 'e1'), { type: 'spring', x: a5.g3 - 6, speed: 10 }],
     coins: [
@@ -270,7 +270,7 @@ const RAW = [
   },
   {
     id: '4-6', name: 'Ώρα αιχμής',
-    start: { x: 0, y: 0 }, killY: -30, targetTime: 73, surface: 'asphalt',
+    start: { x: 0, y: 0 }, killY: -30, surface: 'asphalt',
     pieces: p6,
     objects: [ferry(a6.g1, 14, y6.g1), pist(a6, 'u1'), elev(a6, 'e1'), ferry(a6.g2, 18, y6.g2, { phase: 0.4 }), ferry(a6.g3, 16, y6.g3), ferry(a6.g4, 16, y6.g4, { phase: 0.5 }), draw(a6, 'd1', 14, 20, { time: 1.2, open: 4 })],
     coins: [
@@ -288,7 +288,7 @@ const RAW = [
   },
   {
     id: '4-7', name: 'Νυχτερινή βάρδια',
-    start: { x: 0, y: 0 }, killY: -30, targetTime: 74, surface: 'asphalt',
+    start: { x: 0, y: 0 }, killY: -30, surface: 'asphalt',
     pieces: p7,
     objects: [ferry(a7.g1, 16, y7.g1), { type: 'seesaw', x: a7.q1 }, { type: 'bridge', x: a7.g2, len: 20, delay: 0.45 }, elev(a7, 'e1'), G7.gate(a7.gt), pist(a7, 'u1'), { type: 'seesaw', x: a7.q2 }, draw(a7, 'd1', 14, 20, { time: 1.2, open: 3.5 }), { type: 'bridge', x: a7.g5, len: 16, delay: 0.35 }],
     coins: [
@@ -305,7 +305,7 @@ const RAW = [
   },
   {
     id: '4-8', name: 'Ο ουρανοξύστης',
-    start: { x: 0, y: 0 }, killY: -35, targetTime: 108, surface: 'asphalt',
+    start: { x: 0, y: 0 }, killY: -35, surface: 'asphalt',
     pieces: p8,
     objects: [ferry(a8.g1, 16, y8.g1), elev(a8, 'e1'), draw(a8, 'd1', 14, 10, { time: 1.2, open: 5 }), pist(a8, 'u1'), pist(a8, 'u2'), elev(a8, 'e2'), { type: 'seesaw', x: a8.q1 }, { type: 'seesaw', x: a8.q2, len: 14, height: 1.8 }, { type: 'spring', x: a8.g3 - 6, speed: 10 }, { type: 'bridge', x: a8.g4, len: 24, delay: 0.6 }, ferry(a8.g5, 16, y8.g5), ferry(a8.g6, 16, y8.g6, { phase: 0.5 }), pist(a8, 'u3'), elev(a8, 'e3'), draw(a8, 'd2', 18, 20, { time: 1.2, open: 4 })],
     coins: [
@@ -327,21 +327,31 @@ const RAW = [
 ];
 
 // Big climbs that need an upgrade (levels/gates.js), inserted before each level's final straight:
-// level id → [need, level, targetTime].
+// level id → [need, level, surface?].
 const CLIMBS = {
-  '4-2': ['engine', 2, 112],
-  '4-5': ['engine', 2, 106],
-  '4-8': ['engine', 2, 146],
+  '4-2': ['grip', 3, 'oil'],
+  '4-5': ['grip', 4, 'oil'],
+  '4-8': ['grip', 4, 'oil'],
 };
-// Cliffs that need the suspension upgrade: [level, targetTime].
+// Cliffs that need the suspension upgrade: level.
 const CLIFFS = {
-  '4-4': [3, 89],
-  '4-6': [3, 94],
+  '4-4': 3,
+  '4-6': 4,
 };
-// Rope bridges (levels/gates.js withRope): level id → [x, length, targetTime].
+// Rope bridges (levels/gates.js withRope): level id → [x, length].
 const ROPES = {
-  '4-3': [197, 32, 71],
-  '4-6': [759.5, 30, 98],
-  '4-7': [592.9, 38, 79],
+  '4-3': [197, 32],
+  '4-6': [759.5, 30],
+  '4-7': [597, 38],
 };
-export const WORLD4 = RAW.map(l => withExtras(l, { climbs: CLIMBS, cliffs: CLIFFS, ropes: ROPES }));
+// Bridges that are down only while their plate is pressed, and springs in front of walls: level id → [x, …].
+const HOLDS = {
+  '4-1': [137],
+  '4-4': [143],
+  '4-8': [642],
+};
+const SPRINGS = {
+  '4-2': [228],
+  '4-6': [112],
+};
+export const WORLD4 = RAW.map(l => withExtras(l, { climbs: CLIMBS, cliffs: CLIFFS, ropes: ROPES, holds: HOLDS, springs: SPRINGS }));

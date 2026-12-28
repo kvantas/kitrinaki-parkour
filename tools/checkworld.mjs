@@ -12,12 +12,13 @@ import { worldOf } from '../src/game/progress.js';
 import { playLevel } from './cars.mjs';
 import { botInput } from '../src/game/bot.js';
 import { levelNeeds } from '../src/game/needs.js';
+import { HARD } from '../src/levels/gates.js';
 
 // targetTime (third star) must be this many times the bot's time: a good player has to push.
 export const TARGET_RANGE = [1.02, 1.15];
 
 // Upgrade level (engine, grip, suspension, air) a player has around each world.
-export const BOT_UPGRADES = { 1: 0, 2: 1, 3: 2, 4: 2, 5: 3, 6: 3 };
+export const BOT_UPGRADES = Object.fromEntries(HARD.slice(1).map((h, i) => [i + 1, h.level]));
 export const botUpgrades = (world, needs = {}) => {
   const L = BOT_UPGRADES[world] ?? 0;
   return { engine: Math.max(L, needs.engine ?? 0), grip: Math.max(L, needs.grip ?? 0), suspension: Math.max(L, needs.suspension ?? 0), air: L };
@@ -56,6 +57,8 @@ export function levelProblems(lvl) {
     // The car restarts here: no ground (a pit, even with a platform in it) puts it at −Infinity and hangs the game.
     if (!Number.isFinite(groundAt(run.terrain, x).y)) out.push(`checkpoint ${x} over a pit`);
   }
+  // Something put in between the two (levels/gates.js withHold, withSpring) would keep the bridge shut for good.
+  for (const o of lvl.objects ?? []) if (o.type === 'drawbridge' && o.x - o.button > 40) out.push(`drawbridge at x=${o.x} is ${(o.x - o.button).toFixed(0)} m from its button`);
   if (!lvl.targetTime) out.push('no targetTime');
   return out;
 }

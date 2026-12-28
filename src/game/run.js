@@ -7,6 +7,7 @@
 //   { type: 'explode', x, y, vx, vy, cause: 'crash' | 'fall' | 'lava' | 'landing' } · { type: 'finish', x, y }
 //   { type: 'boost' | 'spring' | 'crumble', x, y }   (level objects, see objects.js)
 //   { type: 'creak', x, y, hard }   (a wheel comes onto a timber of a rope bridge; hard = push in car weights)
+//   { type: 'snap', x, y }   (the ropes of a rope bridge break)
 //   { type: 'hop', x, y }   (gas + brake together while stuck, see car.js)
 //
 // Restarting from a checkpoint = a new Run with the options saved in
